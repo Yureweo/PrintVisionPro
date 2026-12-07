@@ -30,7 +30,7 @@ function setApiState(text, good = false) {
 function updateRoute() {
   const requested = location.hash.replace(/^#/, "") || "/dashboard";
   const route = requested.split("?")[0];
-  const detailMatch = route.match(/^\\/printer-detail\\/(\\d+)$/) || route.match(/^\\/printer\\/(\\d+)$/);
+  const detailMatch = route.match(/^\/printer-detail\/(\d+)$/) || route.match(/^\/printer\/(\d+)$/);
   if (detailMatch) {
     state.route = routes["/printers"];
     document.querySelectorAll("#primary-nav a").forEach(link => link.classList.toggle("active", link.dataset.route === "/printers"));
@@ -111,7 +111,7 @@ async function dashboard() {
         ${metric("Installed cartridges", cs.installed, "/cartridges?status=installed")}
         ${metric("Warehouse stock", cs.available, "/warehouse")}
         ${metric("Being refilled", cs.sent_for_refill, "/cartridges?status=sent_for_refill")}
-        ${metric("At refill limit", cs.at_refill_limit ?? "—", "/cartridges", "Requires a refill-count query")}
+        ${metric("At refill limit", cs.at_refill_limit ?? "—", "/cartridges", "Refill limit of 8 reached")}
       </section>
       <section class="panel"><div class="panel-heading"><div><h2>Printer fleet</h2><p>Stored status values; monitoring is not configured.</p></div><button data-navigate="/printers">View all</button></div>
         ${printerTable(p.data, false)}</section>
