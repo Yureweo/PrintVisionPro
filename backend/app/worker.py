@@ -22,6 +22,7 @@ def poll_once():
     for cfg in configs:
         if stop.is_set():break
         printer=db.session.get(Printer,cfg.printer_id)
+        old_status=printer.status if printer else None
         if not printer or not printer.is_active or not printer.ip_address:continue
         now=datetime.now(timezone.utc)
         try:
