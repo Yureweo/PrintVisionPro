@@ -19,7 +19,7 @@ def make_app():
     app = create_app(TestConfig)
     with app.app_context():
         db.create_all()
-        role = Role(name="User")
+        role = Role(name="Administrator")
         user = User(username="test-user", email="test@example.test", full_name="Test User", password_hash=PasswordHasher().hash("test-password-123"), is_active=True)
         user.roles.append(role)
         db.session.add(user)
@@ -120,5 +120,20 @@ def test_cartridge_refill_limit_is_enforced():
     response = client.post(f"/api/v1/cartridges/{created['id']}/return-refill", json={})
     assert response.status_code == 409
     assert response.get_json()["error"]["code"] == "refill_limit"
+    with app.app_context():
+        db.drop_all()
+
+
+
+def test_api_requires_authentication_and_admin_login_requires_2fa():
+    app = make_app()
+    client = app.test_client()
+    denied = client.get("/api/v1/printers")
+    assert denied.status_code == 401
+    login_response = client.post("/api/v1/auth/login", json={
+        "email": "test@example.test", "password": "test-password-123"
+    })
+    assert login_response.status_code == 200
+    assert login_response.get_json()["data"]["requires_2fa_enrollment"] is True
     with app.app_context():
         db.drop_all()
