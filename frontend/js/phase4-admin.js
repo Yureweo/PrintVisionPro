@@ -59,7 +59,7 @@ document.addEventListener("click",async ev=>{
    const full_name=prompt("Employee full name:");if(!full_name)return;
    await api.post("/users",{username,email,full_name});toast("Employee created. Issue an invitation to activate the account.","success");return users();
   }
-  if(action==="search-users"){const q=document.querySelector("#p4-user-q").value;const x=await api.get("/users?per_page=100&q="+encodeURIComponent(q));return usersRender(x);}
+  if(action==="search-users"){const q=document.querySelector("#p4-user-q").value;return users(q);}
   if(action==="invite"){const x=await api.post("/users/"+id+"/invite",{});window.prompt("Copy this one-time invitation token and send it securely:",x.data.token);return;}
   if(action==="permissions"){const value=prompt("Comma-separated permission codes:",b.dataset.value||"");if(value===null)return;await api.put("/users/"+id,{permissions:value.split(",").map(s=>s.trim()).filter(Boolean)});toast("Permissions updated.","success");return users();}
   if(action==="assign"){const printer=prompt("Printer ID:");if(!printer)return;await api.put("/users/"+id+"/printers/"+Number(printer),{});toast("Printer assigned.","success");return users();}
