@@ -41,8 +41,8 @@ function updateRoute() {
     $("#sidebar").classList.remove("mobile-open");
     return;
   }
-  state.route = routes[route] || null;
-  const activeRoute = state.route ? route : "/not-found";
+  state.route = routes[route] ? route : null;
+  const activeRoute = state.route || "/not-found";
   document.querySelectorAll("#primary-nav a").forEach(link => {
     link.classList.toggle("active", link.dataset.route === activeRoute);
     link.setAttribute("aria-current", link.dataset.route === activeRoute ? "page" : "false");
@@ -73,7 +73,7 @@ function navigate(destination) {
   updateRoute();
 }
 window.addEventListener("hashchange", updateRoute);
-window.addEventListener("popstate", updateRoute);
+
 
 function loading(label = "Loading data…") { return `<div class="panel loading">${esc(label)}</div>`; }
 function unavailable(title, description) {
