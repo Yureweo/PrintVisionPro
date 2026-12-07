@@ -188,7 +188,7 @@ Generate a Fernet key and set it as TOTP_ENCRYPTION_KEY in .env:
 python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
 ```
 
-After reviewing and applying a migration for the current models, run `python scripts/create_admin.py`, then open `/login.html`. First administrator login requires Google Authenticator/TOTP enrollment. Save the one-time recovery codes securely. Authentication endpoints are under `/api/v1/auth/`; sessions are stored server-side through Flask-Session. All application API routes require a session. Non-administrator API access is intentionally denied until printer assignments and section permissions are implemented.
+Before creating the administrator on an existing database, run `python scripts/migrate_auth_schema.py`. This adds only missing authentication columns and the `recovery_codes` table; it does not drop or rewrite existing data. Then run `python scripts/create_admin.py` and open `/login.html`. First administrator login requires Google Authenticator/TOTP enrollment. Save the one-time recovery codes securely. Authentication endpoints are under `/api/v1/auth/`; sessions are stored server-side through Flask-Session. All application API routes require a session. Non-administrator API access is intentionally denied until printer assignments and section permissions are implemented.
 
 ## Security and feature status
 
