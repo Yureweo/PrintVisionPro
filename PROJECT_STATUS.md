@@ -2,28 +2,28 @@
 
 ## Native local runtime refactor
 
-Completed:
-- Removed the Dockerfile and Docker Compose configuration.
-- Added a root-level Flask entry point and made backend run/WSGI entry points work from the repository root.
-- Added .env loading, required secret/database configuration checks, local MySQL/PyMySQL utf8mb4 options, connection pre-ping, and clear startup errors for missing configuration.
-- Added Flask-hosted frontend support while retaining the optional port-8080 static server and Fetch API.
-- Restricted cross-origin API access to configured origins.
-- Added .venv/ and local secrets to Git ignore rules.
-- Rewrote setup documentation for Windows PowerShell, Windows CMD, and Linux.
+Completed in source:
+- Removed backend/Dockerfile and docker-compose.yml. The development/runtime workflow no longer requires a container runtime.
+- Added root run.py and native backend run/WSGI entry points.
+- Added .env loading, required SECRET_KEY/DATABASE_URL validation, MySQL/PyMySQL utf8mb4 connection options, connection pre-ping, and explicit configured CORS origins.
+- Configured Flask-Migrate to place revisions in backend/migrations; no migration history was present, so db init must be run once by the operator.
+- Flask can serve frontend files from the same origin; the optional Python static server on port 8080 remains supported.
+- Added .venv/ and local environment secrets to .gitignore.
+- Added interactive administrator-record bootstrap, idempotent demo data seeder, native mysqldump backup helper, and SQLite-backed Flask smoke tests.
+- Rewrote README for Windows PowerShell, Windows CMD, and Linux.
 
 Preserved:
 - Existing SQLAlchemy model declarations and relationships.
-- Existing Flask extensions, route blueprints, health/dashboard/printer/cartridge endpoints, cartridge service, and frontend modules.
+- Existing Flask extensions, health/dashboard/printer/cartridge route blueprints, cartridge service logic, and frontend modules.
 
-Existing implementation limits:
-- No committed backend/migrations history existed at inspection time. Initialize it once with Flask-Migrate and commit the generated revisions.
-- No tests existed in the repository at inspection time.
-- User and Role models exist, but login, authentication, and RBAC enforcement are not implemented.
-- Printer monitoring (SNMP/IPP), background scheduler/tasks, inventory threshold processing, and notification delivery are not implemented.
-- No existing admin/demo bootstrap or backup scripts were present; no fake implementations are represented as completed.
+Still not implemented:
+- Authentication/login, password verification flow, authorization middleware/RBAC enforcement, TOTP, invitations.
+- SNMP/IPP printer monitoring, background scheduler/jobs, inventory threshold processing, and notification delivery.
+- Full printer/cartridge lifecycle APIs and production hardening.
 
 Validation:
-- Repository source/tree were inspected before edits and Docker infrastructure was removed from the repository.
-- GitHub connector writes were successful.
-- Local venv installation, Python imports, pytest, Flask startup, MySQL connectivity, migration execution, health HTTP request, and browser frontend/API integration could not be run in this environment and are not claimed as verified.
-- MySQL requires a separately installed/running MySQL 8.0+ service and manually provisioned database/user.
+- Source files and repository tree were inspected; Docker infrastructure files were deleted.
+- GitHub file operations completed successfully.
+- The new smoke tests were added but could not be executed in this connector environment.
+- No local .venv installation, Python import execution, Flask process startup, MySQL connection, migration run, HTTP health request, or browser frontend/API integration was performed here. These are not claimed as verified.
+- MySQL requires a separately installed/running MySQL 8.0+ service and a manually provisioned database/user. The admin/demo/backup scripts also require that database and migrations are ready.
