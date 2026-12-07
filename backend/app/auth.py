@@ -87,13 +87,8 @@ def login():
     if user.totp_enabled:
         session["pending_totp_user_id"] = user.id
         return jsonify({"success": True, "data": {"requires_totp": True}})
-    if is_admin(user):
-        session["pending_2fa_user_id"] = user.id
-        return jsonify({"success": True, "data": {"requires_2fa_enrollment": True}})
-    session["user_id"] = user.id
-    user.last_login_at = now
-    db.session.commit()
-    return jsonify({"success": True, "data": {"user": {"id": user.id, "email": user.email, "name": user.full_name, "roles": [r.name for r in user.roles]}}})
+    session["pending_2fa_user_id"] = user.id
+    return jsonify({"success": True, "data": {"requires_2fa_enrollment": True}})
 
 @bp.post("/verify")
 @limiter.limit("10 per minute")
@@ -146,6 +141,7 @@ def confirm_2fa():
     user.totp_secret_encrypted = fernet().encrypt(secret.encode()).decode()
     user.totp_enabled = True
     codes = issue_recovery_codes(user)
+    db.session.add(ActivityLog(user_id=user.id, action="auth.2fa_enrolled", entity_type="user", entity_id=str(user.id), details={}))
     session.clear()
     current_app.session_interface.regenerate(session)
     session["user_id"] = user.id
