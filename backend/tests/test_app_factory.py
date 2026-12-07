@@ -7,6 +7,7 @@ from argon2 import PasswordHasher
 class TestConfig:
     TESTING = True
     SECRET_KEY = "test-only-secret"
+    TOTP_ENCRYPTION_KEY = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
     SQLALCHEMY_DATABASE_URI = "sqlite://"
     SQLALCHEMY_TRACK_MODIFICATIONS = False
     SQLALCHEMY_ENGINE_OPTIONS = {}
