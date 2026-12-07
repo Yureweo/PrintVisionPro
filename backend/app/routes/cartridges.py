@@ -141,6 +141,10 @@ def _transition(cartridge_id, action, allowed, new_status, notes=None):
         elif action == "install":
             data = request.get_json(silent=True) or {}
             printer = db.session.get(Printer, data.get("printer_id"))
+            from ..security import current_user, is_admin, can_access_printer
+            actor = current_user()
+            if actor and not is_admin(actor) and printer and not can_access_printer(actor, printer.id):
+                return jsonify({"error": {"code": "not_found", "message": "Printer not found"}}), 404
             if not printer or not printer.is_active:
                 return jsonify({"error": {"code": "validation_error", "message": "A valid active printer_id is required"}}), 422
             compatible_models = cartridge.compatible_printer_models or []
