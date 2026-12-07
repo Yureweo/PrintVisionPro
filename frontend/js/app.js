@@ -31,8 +31,8 @@ function updateRoute() {
   const requested = location.hash.replace(/^#/, "") || "/dashboard";
   const [route, queryString = ""] = requested.split("?");
   const params = new URLSearchParams(queryString);
-  if (route === "/printers") state.printerStatus = params.get("status") || state.printerStatus;
-  if (route === "/cartridges") { state.cartridgeStatus = params.get("status") || state.cartridgeStatus; state.cartridgeColor = params.get("color") || state.cartridgeColor; }
+  if (route === "/printers") state.printerStatus = params.get("status") || "";
+  if (route === "/cartridges") { state.cartridgeStatus = params.get("status") || ""; state.cartridgeColor = params.get("color") || ""; }
   const detailMatch = route.match(/^\/printer-detail\/(\d+)$/) || route.match(/^\/printer\/(\d+)$/);
   if (detailMatch) {
     state.route = routes["/printers"];
@@ -254,8 +254,8 @@ document.addEventListener("click", async event => {
   if (target.dataset.action === "refresh") { updateRoute(); return; }
   if (target.dataset.action === "add-printer") { showModal("Add printer",printerFields,{},"new-printer"); return; }
   if (target.dataset.action === "add-cartridge") { showModal("Register cartridge",cartridgeFields,{},"new-cartridge"); return; }
-  if (target.dataset.action === "search-printers") { state.printerQuery=$("#printer-search").value.trim();state.printerStatus=$("#printer-status").value;state.printerSort=$("#printer-sort").value;state.printerPage=1;printers();return; }
-  if (target.dataset.action === "search-cartridges") { state.cartridgeQuery=$("#cartridge-search").value.trim();state.cartridgeStatus=$("#cartridge-status").value;state.cartridgeColor=$("#cartridge-color").value;state.cartridgeSort=$("#cartridge-sort").value;state.cartridgePage=1;cartridges();return; }
+  if (target.dataset.action === "search-printers") { state.printerQuery=$("#printer-search").value.trim();state.printerStatus=$("#printer-status").value;state.printerSort=$("#printer-sort").value;state.printerPage=1;await printers();$("#printer-status").value=state.printerStatus;$("#printer-sort").value=state.printerSort;return; }
+  if (target.dataset.action === "search-cartridges") { state.cartridgeQuery=$("#cartridge-search").value.trim();state.cartridgeStatus=$("#cartridge-status").value;state.cartridgeColor=$("#cartridge-color").value;state.cartridgeSort=$("#cartridge-sort").value;state.cartridgePage=1;await cartridges();$("#cartridge-status").value=state.cartridgeStatus;$("#cartridge-color").value=state.cartridgeColor;$("#cartridge-sort").value=state.cartridgeSort;return; }
   if (target.dataset.action === "printer-next") {state.printerPage++;printers();return;}
   if (target.dataset.action === "cartridge-next") {state.cartridgePage++;cartridges();return;}
 });
