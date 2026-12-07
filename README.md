@@ -201,11 +201,11 @@ Generate a Fernet key and set it as TOTP_ENCRYPTION_KEY in .env:
 python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
 ```
 
-Before creating the administrator on an existing database, run `python scripts/migrate_auth_schema.py`. This adds only missing authentication columns and the `recovery_codes` table; it does not drop or rewrite existing data. Then run `python scripts/create_admin.py` and open `/login.html`. First administrator login requires Google Authenticator/TOTP enrollment. Save the one-time recovery codes securely. Authentication endpoints are under `/api/v1/auth/`; sessions are stored server-side through Flask-Session. All application API routes require a session. Non-administrator API access is intentionally denied until printer assignments and section permissions are implemented.
+Back up the database, inspect `flask --app backend/run.py db current`, then use the reviewed Alembic chain described above. The `b2434a4de4ef` migration checks for authentication columns and the recovery-code table before adding them, which supports the known partially pre-applied developer schema. Then run `python scripts/create_admin.py` and open `/login.html`. Administrator and employee accounts must enroll TOTP before receiving a normal authenticated session. Save one-time recovery codes securely. Authentication endpoints are under `/api/v1/auth/`; sessions are stored server-side through Flask-Session. Non-admin users require explicit permission grants and printer assignments.
 
 ## Security and feature status
 
-This remains a development build, not production-ready. Employee invitations, password reset, account administration, printer-level access isolation, granular permissions, SNMP/IPP monitoring, scheduled jobs, warehouse thresholds, notifications, settings persistence, audit-log administration and production security review remain incomplete. Do not expose it to untrusted networks.
+This remains an incomplete development build, not production-ready. The Phase 4 feature branch now contains initial employee onboarding/RBAC, printer assignment isolation, SNMP monitoring foundations, persistent notifications and SMTP/Slack delivery workers, warehouse thresholds, non-secret settings persistence, an audit API and first-pass Vanilla JS admin screens. IPP, complete MIB decoding, advanced monitoring schedules, exhaustive event wiring, full settings runtime application, polished responsive UX and production security review remain incomplete. No migration, test suite or external integration has been executed in this environment. Do not expose it to untrusted networks.
 
 
 ## Employee onboarding and permissions (Phase 4 checkpoint)
