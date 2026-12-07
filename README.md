@@ -193,3 +193,10 @@ Before creating the administrator on an existing database, run `python scripts/m
 ## Security and feature status
 
 This remains a development build, not production-ready. Employee invitations, password reset, account administration, printer-level access isolation, granular permissions, SNMP/IPP monitoring, scheduled jobs, warehouse thresholds, notifications, settings persistence, audit-log administration and production security review remain incomplete. Do not expose it to untrusted networks.
+
+
+## Employee onboarding and permissions (Phase 4 checkpoint)
+
+Administrator-only employee APIs are available under `/api/v1/users`. Create an inactive employee, issue an invitation with `POST /api/v1/users/<id>/invite`, and deliver the returned one-time token through your corporate channel. The acceptance endpoint is `POST /api/v1/auth/invitations/accept`; it sets the Argon2 password and requires TOTP enrollment before the new employee receives a normal authenticated session. Tokens expire after 72 hours and are stored only as SHA-256 hashes.
+
+Grant explicit permission codes using `PUT /api/v1/users/<id>` with a `permissions` array, and assign printers using `PUT /api/v1/users/<id>/printers/<printer_id>`. Available codes are returned by `GET /api/v1/users/permissions`. Non-admin access is denied unless the corresponding permission is granted. Printer list/detail access is additionally scoped to assignments. Apply the new migration only after backup and schema/revision inspection; do not run `db init` on an existing migrations directory.
