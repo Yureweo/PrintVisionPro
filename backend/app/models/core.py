@@ -242,7 +242,7 @@ class NotificationDelivery(db.Model):
     next_attempt_at = db.Column(db.DateTime, nullable=False, default=now)
     delivered_at = db.Column(db.DateTime)
     created_at = db.Column(db.DateTime, nullable=False, default=now)
-    __table_args__ = (db.UniqueConstraint("notification_id","channel",name="uq_notification_delivery_channel"),)
+    __table_args__ = (db.UniqueConstraint("notification_id","channel",name="uq_notification_delivery_channel"), db.Index("ix_notification_deliveries_due","status","next_attempt_at"))
 
 
 class NotificationPreference(db.Model):
