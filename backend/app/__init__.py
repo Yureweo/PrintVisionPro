@@ -56,23 +56,33 @@ def create_app(config_class=Config):
     @app.before_request
     def protect_api():
         path = request.path
-        if not path.startswith("/api/v1/"):
+        if not path.startswith("/api/v1/") or path in {"/api/v1/health", "/api/v1/csrf-token"} or path.startswith("/api/v1/auth/"):
             return None
-        if path in {"/api/v1/health", "/api/v1/csrf-token"} or path.startswith("/api/v1/auth/"):
+        from .security import current_user, is_admin, has_permission, can_access_printer
+        user = current_user()
+        if not user:
+            return jsonify({"success": False, "error": {"code": "AUTHENTICATION_REQUIRED", "message": "Please sign in."}}), 401
+        if is_admin(user):
             return None
-        from .models import User
-        user_id = session.get("user_id")
-        user = db.session.get(User, user_id) if user_id else None
-        if not user or not user.is_active or user.deleted_at:
-            return jsonify({"success": False, "error": {
-                "code": "AUTHENTICATION_REQUIRED", "message": "Please sign in."
-            }}), 401
-        is_admin = any(role.name in {"Administrator", "ADMIN"} for role in user.roles)
-        if not is_admin:
-            return jsonify({"success": False, "error": {
-                "code": "FORBIDDEN",
-                "message": "User printer assignments and section permissions are not yet configured; access is denied by default."
-            }}), 403
+        method = request.method
+        if path.startswith("/api/v1/users"): code = "users.manage"
+        elif path.startswith("/api/v1/printers"):
+            code = "printers.view" if method in {"GET", "HEAD"} else ("printers.delete" if method == "DELETE" else ("printers.create" if method == "POST" and path == "/api/v1/printers" else "printers.update"))
+        elif path.startswith("/api/v1/cartridges"):
+            code = "cartridges.view" if method in {"GET", "HEAD"} else ("cartridges.install" if path.endswith("/install") else ("cartridges.remove" if path.endswith("/remove") else ("cartridges.refill" if "refill" in path else ("cartridges.create" if method == "POST" and path == "/api/v1/cartridges" else "cartridges.update"))))
+        elif path.startswith("/api/v1/dashboard/warehouse"): code = "warehouse.view"
+        elif path.startswith("/api/v1/dashboard"): code = "dashboard.view"
+        else: code = "dashboard.view"
+        if not has_permission(user, code):
+            return jsonify({"success": False, "error": {"code": "FORBIDDEN", "message": "Permission denied."}}), 403
+        parts = path.strip("/").split("/")
+        if parts[:3] == ["api", "v1", "printers"] and len(parts) > 3 and parts[3].isdigit() and not can_access_printer(user, int(parts[3])):
+            return jsonify({"error": {"code": "not_found", "message": "Printer not found"}}), 404
+        if parts[:3] == ["api", "v1", "cartridges"] and len(parts) > 3 and parts[3].isdigit():
+            from .models import Cartridge
+            cartridge = db.session.get(Cartridge, int(parts[3]))
+            if cartridge and cartridge.printer_id and not can_access_printer(user, cartridge.printer_id):
+                return jsonify({"error": {"code": "not_found", "message": "Cartridge not found"}}), 404
         return None
 
     register_error_handlers(app)
