@@ -8,6 +8,7 @@ user_roles = db.Table(
     db.Column("user_id", db.ForeignKey("users.id", ondelete="CASCADE"), primary_key=True),
     db.Column("role_id", db.ForeignKey("roles.id", ondelete="CASCADE"), primary_key=True),
 )
+user_permissions = db.Table("user_permissions", db.Column("user_id", db.ForeignKey("users.id", ondelete="CASCADE"), primary_key=True), db.Column("permission_id", db.ForeignKey("permissions.id", ondelete="CASCADE"), primary_key=True))
 role_permissions = db.Table(
     "role_permissions",
     db.Column("role_id", db.ForeignKey("roles.id", ondelete="CASCADE"), primary_key=True),
@@ -49,6 +50,10 @@ class User(db.Model, Timestamps):
     totp_enabled = db.Column(db.Boolean, nullable=False, default=False)
     last_login_at = db.Column(db.DateTime)
     roles = db.relationship("Role", secondary=user_roles, lazy="selectin")
+    department = db.Column(db.String(120))
+    slack_username = db.Column(db.String(80))
+    permissions = db.relationship("Permission", secondary=user_permissions, lazy="selectin")
+    printer_assignments = db.relationship("PrinterAssignment", back_populates="user", cascade="all, delete-orphan")
 
 
 class Printer(db.Model, Timestamps):
@@ -73,6 +78,7 @@ class Printer(db.Model, Timestamps):
     is_active = db.Column(db.Boolean, nullable=False, default=True)
     deleted_at = db.Column(db.DateTime, index=True)
     cartridges = db.relationship("Cartridge", back_populates="printer")
+    assignments = db.relationship("PrinterAssignment", back_populates="printer", cascade="all, delete-orphan")
 
 
 class Cartridge(db.Model, Timestamps):
@@ -145,4 +151,27 @@ class RecoveryCode(db.Model):
     user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
     code_hash = db.Column(db.String(255), nullable=False)
     used_at = db.Column(db.DateTime)
+    created_at = db.Column(db.DateTime, nullable=False, default=now)
+
+
+class PrinterAssignment(db.Model):
+    __tablename__ = "printer_assignments"
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    printer_id = db.Column(db.Integer, db.ForeignKey("printers.id", ondelete="CASCADE"), nullable=False)
+    assigned_by = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="SET NULL"))
+    created_at = db.Column(db.DateTime, nullable=False, default=now)
+    user = db.relationship("User", foreign_keys=[user_id], back_populates="printer_assignments")
+    printer = db.relationship("Printer", back_populates="assignments")
+    __table_args__ = (db.UniqueConstraint("user_id", "printer_id", name="uq_printer_assignment"),)
+
+
+class InvitationToken(db.Model):
+    __tablename__ = "invitation_tokens"
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    token_hash = db.Column(db.String(64), nullable=False, unique=True)
+    expires_at = db.Column(db.DateTime, nullable=False)
+    used_at = db.Column(db.DateTime)
+    revoked_at = db.Column(db.DateTime)
     created_at = db.Column(db.DateTime, nullable=False, default=now)
