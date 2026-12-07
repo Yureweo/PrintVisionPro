@@ -43,7 +43,9 @@ The current API still does not enforce authentication or RBAC. Do not expose thi
 ## Phase 3 — authentication foundation (partial; not production-ready)
 
 ### Implemented in GitHub
-- Added Argon2 password verification and rehash-on-login.
+- Added Argon2 password verification and rehash-on-login, including automatic upgrade of legacy bcrypt bootstrap hashes after a successful login.
+- Rotates server-side session identifiers at authentication transitions to reduce session-fixation risk.
+- Requires a valid Fernet TOTP encryption key at application startup.
 - Added login rate limiting and a five-failure temporary account lockout.
 - Added SQLAlchemy-backed Flask-Session server-side sessions with a 30-minute lifetime.
 - Added TOTP enrollment with QR/otpauth provisioning, encrypted TOTP secret persistence using a Fernet key from environment configuration, six-digit verification, and one-time hashed recovery codes.
