@@ -77,6 +77,7 @@ def login():
     user.locked_until = None
     db.session.commit()
     session.clear()
+    current_app.session_interface.regenerate(session)
     if user.totp_enabled:
         session["pending_totp_user_id"] = user.id
         return jsonify({"success": True, "data": {"requires_totp": True}})
@@ -105,6 +106,7 @@ def verify_login():
         db.session.commit()
         return err("INVALID_2FA_CODE", "Authenticator or recovery code is invalid.", 401)
     session.clear()
+    current_app.session_interface.regenerate(session)
     session["user_id"] = user.id
     user.last_login_at = datetime.now(timezone.utc)
     db.session.commit()
@@ -116,6 +118,8 @@ def setup_2fa():
     user = db.session.get(User, uid) if uid else None
     if not user or not user.is_active:
         return err("AUTHENTICATION_REQUIRED", "Sign in before enrolling 2FA.", 401)
+    if user.totp_enabled:
+        return err("2FA_ALREADY_ENABLED", "Contact an administrator to reset authenticator enrollment.", 409)
     secret = pyotp.random_base32()
     session["pending_totp_secret"] = secret
     uri = pyotp.TOTP(secret).provisioning_uri(name=user.email, issuer_name="PRINTMANAGER")
@@ -137,6 +141,7 @@ def confirm_2fa():
     user.totp_enabled = True
     codes = issue_recovery_codes(user)
     session.clear()
+    current_app.session_interface.regenerate(session)
     session["user_id"] = user.id
     db.session.commit()
     return jsonify({"success": True, "data": {"recovery_codes": codes}, "message": "2FA enabled. Save these recovery codes now."})
