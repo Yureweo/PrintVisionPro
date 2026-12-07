@@ -191,9 +191,9 @@ function detailTabContent(tab,p,status,consumables,history) {
   if (tab === "maintenance") return simpleTable(["TITLE","STATUS","DATE"],history.map(x=>[x.title,x.status,new Date(x.created_at).toLocaleString()]));
   return `<dl class="details"><dt>Manufacturer</dt><dd>${esc(p.manufacturer)}</dd><dt>Model</dt><dd>${esc(p.model)}</dd><dt>Serial number</dt><dd>${esc(p.serial_number)}</dd><dt>Location</dt><dd>${esc(p.location)}</dd><dt>Department</dt><dd>${esc(p.department)}</dd><dt>Stored status</dt><dd>${esc(p.status)}</dd><dt>Monitoring</dt><dd>${esc(status.monitoring)} — live telemetry unavailable</dd><dt>Toner levels / paper trays / current errors</dt><dd>Not supported</dd></dl>`;
 }
-function showModal(title, fields, initial = {}) {
+function showModal(title, fields, initial = {}, entity = "new-printer") {
   const root = $("#modal-root");
-  root.innerHTML = `<div class="modal-backdrop" data-close-modal><section class="modal" role="dialog" aria-modal="true" aria-label="${esc(title)}"><div class="modal-heading"><h2>${esc(title)}</h2><button type="button" data-close-modal aria-label="Close">×</button></div><form id="entity-form">${fields.map(field=>`<label>${esc(field.label)}${field.type==="textarea"?`<textarea name="${field.name}" ${field.required?"required":""}>${esc(initial[field.name]??"")}</textarea>`:`<input name="${field.name}" type="${field.type||"text"}" value="${esc(initial[field.name]??"")}" ${field.required?"required":""}>`}</label>`).join("")}<div class="modal-actions"><button type="button" data-close-modal>Cancel</button><button class="primary" type="submit">Save</button></div></form></section></div>`;
+  root.innerHTML = `<div class="modal-backdrop" data-close-modal><section class="modal" role="dialog" aria-modal="true" aria-label="${esc(title)}"><div class="modal-heading"><h2>${esc(title)}</h2><button type="button" data-close-modal aria-label="Close">×</button></div><form id="entity-form" data-entity="${esc(entity)}">${fields.map(field=>`<label>${esc(field.label)}${field.type==="textarea"?`<textarea name="${field.name}" ${field.required?"required":""}>${esc(initial[field.name]??"")}</textarea>`:`<input name="${field.name}" type="${field.type||"text"}" value="${esc(initial[field.name]??"")}" ${field.required?"required":""}>`}</label>`).join("")}<div class="modal-actions"><button type="button" data-close-modal>Cancel</button><button class="primary" type="submit">Save</button></div></form></section></div>`;
 }
 const printerFields = [
   {name:"name",label:"Printer name",required:true},{name:"manufacturer",label:"Manufacturer"},
@@ -231,8 +231,8 @@ document.addEventListener("click", async event => {
     return;
   }
   if (target.dataset.action === "refresh") { render(state.route ? location.hash.slice(1) : "/dashboard"); return; }
-  if (target.dataset.action === "add-printer") { showModal("Add printer",printerFields); return; }
-  if (target.dataset.action === "add-cartridge") { showModal("Register cartridge",cartridgeFields); return; }
+  if (target.dataset.action === "add-printer") { showModal("Add printer",printerFields,{},"new-printer"); return; }
+  if (target.dataset.action === "add-cartridge") { showModal("Register cartridge",cartridgeFields,{},"new-cartridge"); return; }
   if (target.dataset.action === "search-printers") { state.printerQuery=$("#printer-search").value.trim();state.printerPage=1;printers();return; }
   if (target.dataset.action === "search-cartridges") { state.cartridgeQuery=$("#cartridge-search").value.trim();state.cartridgePage=1;cartridges();return; }
   if (target.dataset.action === "printer-next") {state.printerPage++;printers();return;}
@@ -249,7 +249,8 @@ document.addEventListener("submit", async event => {
     if (event.target.dataset.entity === "printer") await api.put("/printers/"+event.target.dataset.id,data);
     else if (event.target.dataset.entity === "cartridge") await api.put("/cartridges/"+event.target.dataset.id,data);
     else if (event.target.dataset.entity === "new-cartridge") await api.post("/cartridges",data);
-    else await api.post("/printers",data);
+    else if (event.target.dataset.entity === "new-printer") await api.post("/printers",data);
+    else throw new Error("Unknown form action.");
     $("#modal-root").innerHTML="";
     toast("Changes saved to the database.","success");
     render(location.hash.slice(1)||"/dashboard");
@@ -259,7 +260,7 @@ document.addEventListener("submit", async event => {
 async function editPrinter(id) {
   try {
     const {data} = await api.get("/printers/"+id);
-    showModal("Edit printer",printerFields,data);
+    showModal("Edit printer",printerFields,data,"printer");
     $("#entity-form").dataset.entity="printer";
     $("#entity-form").dataset.id=id;
   } catch(e){toast(e.message,"error");}
@@ -268,7 +269,7 @@ async function editCartridge(id) {
   try {
     const {data} = await api.get("/cartridges/"+id);
     const initial={...data,compatible_printer_models:(data.compatible_printer_models||[]).join(", ")};
-    showModal("Edit cartridge",cartridgeFields,initial);
+    showModal("Edit cartridge",cartridgeFields,initial,"cartridge");
     $("#entity-form").dataset.entity="cartridge";
     $("#entity-form").dataset.id=id;
   } catch(e){toast(e.message,"error");}
