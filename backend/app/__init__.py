@@ -58,12 +58,12 @@ def create_app(config_class=Config):
             return jsonify({"success": False, "error": {
                 "code": "AUTHENTICATION_REQUIRED", "message": "Please sign in."
             }}), 401
-        if request.method in {"POST", "PUT", "PATCH", "DELETE"}:
-            is_admin = any(role.name in {"Administrator", "ADMIN"} for role in user.roles)
-            if not is_admin:
-                return jsonify({"success": False, "error": {
-                    "code": "FORBIDDEN", "message": "Administrator permission is required for changes."
-                }}), 403
+        is_admin = any(role.name in {"Administrator", "ADMIN"} for role in user.roles)
+        if not is_admin:
+            return jsonify({"success": False, "error": {
+                "code": "FORBIDDEN",
+                "message": "User printer assignments and section permissions are not yet configured; access is denied by default."
+            }}), 403
         return None
 
     register_error_handlers(app)
