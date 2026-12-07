@@ -252,3 +252,36 @@ class NotificationPreference(db.Model):
     channel = db.Column(db.String(20), nullable=False)
     enabled = db.Column(db.Boolean, nullable=False, default=True)
     __table_args__ = (db.UniqueConstraint("user_id","channel",name="uq_notification_preference"),)
+
+
+class WarehouseThreshold(db.Model):
+    __tablename__ = "warehouse_thresholds"
+    id = db.Column(db.Integer, primary_key=True)
+    cartridge_model = db.Column(db.String(120), nullable=False)
+    color = db.Column(db.String(20), nullable=False)
+    minimum_stock = db.Column(db.Integer, nullable=False, default=0)
+    compatible_printer_models = db.Column(db.JSON)
+    refill_deadline_days = db.Column(db.Integer, nullable=False, default=14)
+    updated_at = db.Column(db.DateTime, nullable=False, default=now, onupdate=now)
+    __table_args__ = (db.UniqueConstraint("cartridge_model","color",name="uq_warehouse_threshold_model_color"),)
+
+
+class WarehouseAlert(db.Model):
+    __tablename__ = "warehouse_alerts"
+    id = db.Column(db.Integer, primary_key=True)
+    alert_key = db.Column(db.String(190), nullable=False, unique=True)
+    cartridge_model = db.Column(db.String(120), nullable=False)
+    color = db.Column(db.String(20), nullable=False)
+    available_stock = db.Column(db.Integer, nullable=False)
+    status = db.Column(db.String(20), nullable=False, default="open")
+    created_at = db.Column(db.DateTime, nullable=False, default=now)
+    resolved_at = db.Column(db.DateTime)
+
+
+class SystemSetting(db.Model):
+    __tablename__ = "system_settings"
+    id = db.Column(db.Integer, primary_key=True)
+    key = db.Column(db.String(120), nullable=False, unique=True)
+    value_json = db.Column(db.JSON, nullable=False)
+    updated_by = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="SET NULL"))
+    updated_at = db.Column(db.DateTime, nullable=False, default=now, onupdate=now)
