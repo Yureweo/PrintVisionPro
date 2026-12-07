@@ -200,3 +200,8 @@ This remains a development build, not production-ready. Employee invitations, pa
 Administrator-only employee APIs are available under `/api/v1/users`. Create an inactive employee, issue an invitation with `POST /api/v1/users/<id>/invite`, and deliver the returned one-time token through your corporate channel. The acceptance endpoint is `POST /api/v1/auth/invitations/accept`; it sets the Argon2 password and requires TOTP enrollment before the new employee receives a normal authenticated session. Tokens expire after 72 hours and are stored only as SHA-256 hashes.
 
 Grant explicit permission codes using `PUT /api/v1/users/<id>` with a `permissions` array, and assign printers using `PUT /api/v1/users/<id>/printers/<printer_id>`. Available codes are returned by `GET /api/v1/users/permissions`. Non-admin access is denied unless the corresponding permission is granted. Printer list/detail access is additionally scoped to assignments. Apply the new migration only after backup and schema/revision inspection; do not run `db init` on an existing migrations directory.
+
+
+## Printer monitoring (early SNMP implementation)
+
+See [docs/PRINTER_MONITORING.md](docs/PRINTER_MONITORING.md) for allow-list configuration, SNMPv3 setup, worker startup and known telemetry limitations. Monitoring is disabled until explicit private CIDRs are configured and an administrator enables a registered printer. IPP and full consumable-table decoding are not yet implemented.
