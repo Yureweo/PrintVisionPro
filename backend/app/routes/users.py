@@ -119,3 +119,39 @@ def unassign(user_id,printer_id):
  if row:db.session.delete(row)
  audit(actor,"printer.unassigned","user",u.id,{"printer_id":printer_id});db.session.commit()
  return jsonify({"data":pack(u)})
+
+
+@bp.delete("/<int:user_id>")
+def soft_delete(user_id):
+    actor,error=admin()
+    if error:return error
+    u=db.session.get(User,user_id)
+    if not u or u.deleted_at:return jsonify({"error":{"code":"not_found","message":"User not found"}}),404
+    if u.id==actor.id:return jsonify({"error":{"code":"conflict","message":"Cannot delete your own account"}}),409
+    u.is_active=False;u.deleted_at=datetime.now(timezone.utc)
+    InvitationToken.query.filter_by(user_id=u.id,used_at=None,revoked_at=None).update({"revoked_at":datetime.now(timezone.utc)})
+    audit(actor,"user.soft_deleted","user",u.id);db.session.commit()
+    return "",204
+
+@bp.post("/<int:user_id>/reset-2fa")
+def reset_2fa(user_id):
+    actor,error=admin()
+    if error:return error
+    u=db.session.get(User,user_id)
+    if not u or u.deleted_at:return jsonify({"error":{"code":"not_found","message":"User not found"}}),404
+    from ..models import RecoveryCode
+    u.totp_enabled=False;u.totp_secret_encrypted=None
+    RecoveryCode.query.filter_by(user_id=u.id).delete()
+    audit(actor,"user.2fa_reset","user",u.id);db.session.commit()
+    return jsonify({"data":{"user_id":u.id,"totp_enabled":False,"recovery_codes_invalidated":True}})
+
+@bp.delete("/<int:user_id>/invitations")
+def revoke_invitations(user_id):
+    actor,error=admin()
+    if error:return error
+    u=db.session.get(User,user_id)
+    if not u:return jsonify({"error":{"code":"not_found","message":"User not found"}}),404
+    now=datetime.now(timezone.utc)
+    count=InvitationToken.query.filter_by(user_id=u.id,used_at=None,revoked_at=None).update({"revoked_at":now})
+    audit(actor,"user.invitations_revoked","user",u.id,{"count":count});db.session.commit()
+    return jsonify({"data":{"revoked":count}})
