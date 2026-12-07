@@ -1,5 +1,5 @@
-from app import create_app
-from app.extensions import db
+from backend.app import create_app
+from backend.app.extensions import db
 
 
 class TestConfig:
