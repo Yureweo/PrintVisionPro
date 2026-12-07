@@ -50,6 +50,13 @@ def poll_once():
             printer.status="offline" if reason=="timeout" else "warning"
             safe_message={"destination_policy":"Destination rejected by administrator network policy","timeout":"SNMP device timed out","monitoring_error":"SNMP monitoring request failed"}[reason]
             db.session.add(PrinterStatusHistory(printer_id=printer.id,status=printer.status,metrics={"availability":"unavailable"},error_code=reason,error_description=safe_message,collected_at=now))
+            if old_status != printer.status:
+                from .models import PrinterAssignment
+                from .services.notification_service import enqueue
+                recipients=[x[0] for x in db.session.query(PrinterAssignment.user_id).filter_by(printer_id=printer.id).all()]
+                if recipients:
+                    enqueue(recipients,"Printer monitoring alert","Printer " + printer.name + " is currently " + printer.status + ".","critical" if printer.status=="offline" else "warning","printer",printer.id,"printer:"+str(printer.id)+":"+printer.status+":"+str(int(now.timestamp())))
+
             log.warning("Monitoring failed for printer_id=%s reason=%s",printer.id,reason)
         db.session.commit()
 
