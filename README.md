@@ -4,7 +4,7 @@ Flask-based printer fleet and cartridge inventory management foundation. Runs di
 
 ## Current implementation boundary
 
-The repository includes a Flask application factory, SQLAlchemy models, Flask-Migrate integration, MySQL/PyMySQL configuration, health/dashboard/printer/cartridge API blueprints, cartridge refill service logic, CSRF protection, and a Fetch-based frontend. Authentication/RBAC enforcement, printer monitoring integrations, background jobs, notification delivery, and production-grade operational workflows are not implemented.
+The existing Vanilla JS interface now has hash-based navigation for Dashboard, Printers, Cartridges, Warehouse, Users, Notifications, Activity Logs, and Settings. Dashboard statistics and warehouse stock are database-derived. Printer CRUD and cartridge CRUD/lifecycle operations are connected to Flask APIs; cartridge lifecycle transitions write history and audit records and enforce compatibility metadata and the eight-refill limit. Users, Notifications, and Settings currently display explicit unavailable states. Authentication/RBAC, admin-only audit browsing, SNMP/IPP monitoring, scheduled jobs, notification delivery, stock thresholds, and production hardening are not implemented. A visible development-only warning is shown because API authorization is not yet present. Do not expose this application to untrusted networks.
 
 ## Requirements
 
@@ -101,7 +101,7 @@ flask --app run.py db migrate -m "Initial migration"
 flask --app run.py db upgrade
 ~~~
 
-No committed migration history existed when the repository was inspected. Run db init once. Review generated migration scripts before applying them. On subsequent schema changes, run only db migrate and db upgrade; do not initialize again. These commands do not intentionally drop or recreate the database. Back up production data before applying migrations.
+No committed migration history existed when the repository was inspected. Run db init once. Review generated migration scripts before applying them. Phase 2 added nullable Cartridge.printer_id and Cartridge.compatible_printer_models fields, so the migration generated from the current models must include these additions if you already have the Phase 1 schema. On subsequent schema changes, run only db migrate and db upgrade; do not initialize again. These commands do not intentionally drop or recreate the database. Back up existing data before applying migrations.
 
 ## 5. Administrator and demo data
 
@@ -152,7 +152,7 @@ Run:
 python -m pytest backend/tests
 ~~~
 
-A small SQLite-backed Flask factory/health/frontend smoke test suite is included. Run it with the command above. It does not test MySQL-specific behavior; add MySQL integration tests against a disposable database before production use.
+SQLite-backed tests cover Flask health/frontend serving, printer create/update/deactivate, cartridge lifecycle/history/audit, and the refill limit. They are committed but have not been executed in the GitHub editing environment. Run them locally with the command above. They do not test MySQL-specific behavior; add MySQL integration tests against a disposable database before production use.
 
 ## 9. Database backup
 
@@ -176,4 +176,4 @@ The helper uses mysqldump, reads credentials from DATABASE_URL, and writes a tim
 
 ## Security and feature status
 
-This is a development foundation, not production-ready. Existing printer/cartridge CRUD endpoints are not protected by implemented authentication/RBAC. Do not expose it to untrusted networks. Printer SNMP/IPP monitoring, scheduled connectivity/inventory checks, notifications, full cartridge lifecycle APIs, authentication/TOTP, admin bootstrap, and production hardening remain future work.
+This is a development foundation, not production-ready. Printer and cartridge APIs are not protected by implemented authentication/RBAC. Do not expose it to untrusted networks. User administration, notifications, settings persistence, administrator-only audit browsing, printer SNMP/IPP monitoring, scheduled connectivity/inventory checks, and production hardening remain future work. Live printer readings are not available; stored status values are clearly distinguished from telemetry.
