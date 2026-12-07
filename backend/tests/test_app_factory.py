@@ -1,5 +1,6 @@
 from backend.app import create_app
 from backend.app.extensions import db
+from backend.app.models import ActivityLog, Cartridge, CartridgeHistory, Printer
 
 
 class TestConfig:
@@ -10,12 +11,19 @@ class TestConfig:
     SQLALCHEMY_ENGINE_OPTIONS = {}
     WTF_CSRF_ENABLED = False
     CORS_ORIGINS = []
+    DEMO_MODE = False
 
 
-def test_health_endpoint_with_test_database():
+def make_app():
     app = create_app(TestConfig)
     with app.app_context():
         db.create_all()
+    return app
+
+
+def test_health_endpoint_with_test_database():
+    app = make_app()
+    with app.app_context():
         response = app.test_client().get("/api/v1/health")
         assert response.status_code == 200
         assert response.get_json() == {"status": "ok", "database": "connected"}
@@ -23,7 +31,80 @@ def test_health_endpoint_with_test_database():
 
 
 def test_flask_serves_frontend_index():
-    app = create_app(TestConfig)
+    app = make_app()
     response = app.test_client().get("/")
     assert response.status_code == 200
     assert b"PRINTMANAGER" in response.data
+    with app.app_context():
+        db.drop_all()
+
+
+def test_printer_create_update_detail_and_deactivate():
+    app = make_app()
+    client = app.test_client()
+    created = client.post("/api/v1/printers", json={
+        "name": "Test device", "model": "Model X", "manufacturer": "Acme"
+    })
+    assert created.status_code == 201
+    printer_id = created.get_json()["data"]["id"]
+    assert client.get(f"/api/v1/printers/{printer_id}").status_code == 200
+    updated = client.put(f"/api/v1/printers/{printer_id}", json={"location": "Floor 2"})
+    assert updated.status_code == 200
+    assert updated.get_json()["data"]["location"] == "Floor 2"
+    assert client.delete(f"/api/v1/printers/{printer_id}").status_code == 204
+    with app.app_context():
+        assert ActivityLog.query.filter_by(entity_type="printer").count() == 3
+        db.drop_all()
+
+
+def test_cartridge_lifecycle_compatibility_history_and_audit():
+    app = make_app()
+    client = app.test_client()
+    printer = client.post("/api/v1/printers", json={
+        "name": "Office device", "model": "Laser 500", "manufacturer": "Acme"
+    }).get_json()["data"]
+    cartridge_response = client.post("/api/v1/cartridges", json={
+        "serial_number": "CART-001", "model": "Toner X", "color": "black",
+        "manufacturer": "Acme", "compatible_printer_models": ["Laser 500"]
+    })
+    assert cartridge_response.status_code == 201
+    cartridge_id = cartridge_response.get_json()["data"]["id"]
+
+    installed = client.post(f"/api/v1/cartridges/{cartridge_id}/install", json={
+        "printer_id": printer["id"]
+    })
+    assert installed.status_code == 200
+    assert installed.get_json()["data"]["status"] == "installed"
+    removed = client.post(f"/api/v1/cartridges/{cartridge_id}/remove", json={})
+    assert removed.status_code == 200
+    sent = client.post(f"/api/v1/cartridges/{cartridge_id}/send-refill", json={})
+    assert sent.status_code == 200
+    returned = client.post(f"/api/v1/cartridges/{cartridge_id}/return-refill", json={})
+    assert returned.status_code == 200
+    assert returned.get_json()["data"]["refill_count"] == 1
+
+    history = client.get(f"/api/v1/cartridges/{cartridge_id}/history")
+    assert history.status_code == 200
+    assert len(history.get_json()["data"]) == 5
+    with app.app_context():
+        assert CartridgeHistory.query.filter_by(cartridge_id=cartridge_id).count() == 5
+        assert ActivityLog.query.filter_by(entity_type="cartridge").count() == 5
+        db.drop_all()
+
+
+def test_cartridge_refill_limit_is_enforced():
+    app = make_app()
+    client = app.test_client()
+    created = client.post("/api/v1/cartridges", json={
+        "serial_number": "CART-LIMIT", "model": "Toner Y", "color": "cyan"
+    }).get_json()["data"]
+    with app.app_context():
+        cartridge = db.session.get(Cartridge, created["id"])
+        cartridge.refill_count = 8
+        cartridge.status = "sent_for_refill"
+        db.session.commit()
+    response = client.post(f"/api/v1/cartridges/{created['id']}/return-refill", json={})
+    assert response.status_code == 409
+    assert response.get_json()["error"]["code"] == "refill_limit"
+    with app.app_context():
+        db.drop_all()
