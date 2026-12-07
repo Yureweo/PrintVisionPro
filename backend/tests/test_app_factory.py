@@ -167,3 +167,50 @@ def test_user_permission_and_printer_assignment_scope():
     assert client.get(f"/api/v1/printers/{assigned_id}").status_code == 200
     with app.app_context():
         db.drop_all()
+
+
+def test_employee_invitation_requires_password_and_totp_onboarding():
+    import pyotp
+    app = make_app()
+    client = app.test_client()
+    login(client)
+    created = client.post("/api/v1/users", json={
+        "username": "new.employee", "email": "new.employee@example.test",
+        "full_name": "New Employee", "department": "IT"
+    })
+    assert created.status_code == 201
+    user_id = created.get_json()["data"]["id"]
+    invitation = client.post(f"/api/v1/users/{user_id}/invite", json={})
+    assert invitation.status_code == 201
+    token = invitation.get_json()["data"]["token"]
+    accepted = client.post("/api/v1/auth/invitations/accept", json={
+        "token": token, "password": "new-employee-password-123"
+    })
+    assert accepted.status_code == 200
+    assert accepted.get_json()["data"]["requires_2fa_enrollment"] is True
+    setup = client.post("/api/v1/auth/2fa/setup", json={})
+    assert setup.status_code == 200
+    secret = setup.get_json()["data"]["secret"]
+    confirmed = client.post("/api/v1/auth/2fa/confirm", json={"code": pyotp.TOTP(secret).now()})
+    assert confirmed.status_code == 200
+    with app.app_context():
+        employee = db.session.get(User, user_id)
+        assert employee.is_active is True
+        assert employee.totp_enabled is True
+        assert InvitationToken.query.filter_by(user_id=user_id).first().used_at is not None
+        db.drop_all()
+
+
+def test_notification_inbox_deduplicates_persisted_events(monkeypatch):
+    monkeypatch.delenv("SMTP_HOST", raising=False)
+    monkeypatch.delenv("SLACK_BOT_TOKEN", raising=False)
+    monkeypatch.delenv("SLACK_CHANNEL", raising=False)
+    app = make_app()
+    with app.app_context():
+        from backend.app.models import Notification, NotificationDelivery
+        from backend.app.services.notification_service import enqueue
+        enqueue([1], "Printer offline", "A printer is unavailable.", "warning", "printer", 5, "test-event")
+        enqueue([1], "Printer offline", "A printer is unavailable.", "warning", "printer", 5, "test-event")
+        assert Notification.query.filter_by(recipient_user_id=1).count() == 1
+        assert NotificationDelivery.query.filter_by(channel="in_app", status="delivered").count() == 1
+        db.drop_all()
