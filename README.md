@@ -4,7 +4,7 @@ Flask-based printer fleet and cartridge inventory management foundation. Runs di
 
 ## Current implementation boundary
 
-The existing Vanilla JS interface now has hash-based navigation for Dashboard, Printers, Cartridges, Warehouse, Users, Notifications, Activity Logs, and Settings. Dashboard statistics and warehouse stock are database-derived. Printer CRUD and cartridge CRUD/lifecycle operations are connected to Flask APIs; cartridge lifecycle transitions write history and audit records and enforce compatibility metadata and the eight-refill limit. Users, Notifications, and Settings currently display explicit unavailable states. Authentication/RBAC, admin-only audit browsing, SNMP/IPP monitoring, scheduled jobs, notification delivery, stock thresholds, and production hardening are not implemented. A visible development-only warning is shown because API authorization is not yet present. Do not expose this application to untrusted networks.
+The existing Vanilla JS interface now has hash-based navigation for Dashboard, Printers, Cartridges, Warehouse, Users, Notifications, Activity Logs, and Settings. Dashboard statistics and warehouse stock are database-derived. Printer CRUD and cartridge CRUD/lifecycle operations are connected to Flask APIs; cartridge lifecycle transitions write history and audit records and enforce compatibility metadata and the eight-refill limit. Users, Notifications, and Settings currently display explicit unavailable states. An initial authentication boundary is present: Argon2 password verification, SQLAlchemy-backed server sessions, login throttling and temporary lockout, encrypted TOTP storage, administrator 2FA enrollment, recovery codes, and a default-deny API gate for non-administrators. Employee assignments, granular permissions, invitations, password reset, monitoring, notifications, and production hardening remain incomplete. Do not expose this application to untrusted networks.
 
 ## Requirements
 
@@ -83,6 +83,7 @@ Edit .env and set:
 FLASK_ENV=development
 FLASK_DEBUG=1
 SECRET_KEY=replace-with-a-long-random-secret
+TOTP_ENCRYPTION_KEY=replace-with-generated-fernet-key
 DATABASE_URL=mysql+pymysql://printmanager_user:YOUR_PASSWORD@127.0.0.1:3306/printmanager?charset=utf8mb4
 SESSION_COOKIE_SECURE=false
 DEMO_MODE=false
@@ -112,7 +113,7 @@ python scripts/create_admin.py
 python scripts/seed_demo_data.py
 ~~~
 
-The schema has User and Role records but no implemented login/authentication or authorization enforcement. The administrator helper creates a user and Administrator role record only; it does not enable login. The demo helper inserts clearly marked demo printer/cartridge rows. Do not treat these rows as live stock.
+The schema includes authentication state, encrypted TOTP storage, and recovery-code records. The administrator helper creates an Argon2-hashed account; first login requires authenticator enrollment. The demo helper inserts clearly marked demo printer/cartridge rows. Do not treat these rows as live stock.
 
 ## 6. Start the Flask backend
 
@@ -177,3 +178,18 @@ The helper uses mysqldump, reads credentials from DATABASE_URL, and writes a tim
 ## Security and feature status
 
 This is a development foundation, not production-ready. Printer and cartridge APIs are not protected by implemented authentication/RBAC. Do not expose it to untrusted networks. User administration, notifications, settings persistence, administrator-only audit browsing, printer SNMP/IPP monitoring, scheduled connectivity/inventory checks, and production hardening remain future work. Live printer readings are not available; stored status values are clearly distinguished from telemetry.
+
+
+## Authentication setup
+
+Generate a Fernet key and set it as TOTP_ENCRYPTION_KEY in .env:
+
+```bash
+python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
+```
+
+After reviewing and applying a migration for the current models, run `python scripts/create_admin.py`, then open `/login.html`. First administrator login requires Google Authenticator/TOTP enrollment. Save the one-time recovery codes securely. Authentication endpoints are under `/api/v1/auth/`; sessions are stored server-side through Flask-Session. All application API routes require a session. Non-administrator API access is intentionally denied until printer assignments and section permissions are implemented.
+
+## Security and feature status
+
+This remains a development build, not production-ready. Employee invitations, password reset, account administration, printer-level access isolation, granular permissions, SNMP/IPP monitoring, scheduled jobs, warehouse thresholds, notifications, settings persistence, audit-log administration and production security review remain incomplete. Do not expose it to untrusted networks.
