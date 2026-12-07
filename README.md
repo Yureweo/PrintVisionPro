@@ -92,17 +92,30 @@ CORS_ORIGINS=http://localhost:8080,http://127.0.0.1:8080
 
 You may alternatively copy backend/.env.example to backend/.env. Shell environment variables take precedence. URL-encode special characters in the database password. Never commit .env or real credentials. Set FLASK_DEBUG=0 and SESSION_COOKIE_SECURE=true behind HTTPS in production.
 
-## 4. Initialize and apply migrations
+## 4. Inspect and apply committed migrations
 
-Run from the repository root after activating the environment and configuring .env:
+The repository contains a committed Flask-Migrate/Alembic history under `backend/migrations`. **Do not run `db init`** and do not generate a replacement initial migration.
+
+Back up the existing MySQL database first. From the repository root with `.venv` active:
 
 ~~~bash
-flask --app run.py db init
-flask --app run.py db migrate -m "Initial migration"
-flask --app run.py db upgrade
+flask --app backend/run.py db current
+flask --app backend/run.py db heads
 ~~~
 
-No committed migration history existed when the repository was inspected. Run db init once. Review generated migration scripts before applying them. Phase 2 added nullable Cartridge.printer_id and Cartridge.compatible_printer_models fields, so the migration generated from the current models must include these additions if you already have the Phase 1 schema. On subsequent schema changes, run only db migrate and db upgrade; do not initialize again. These commands do not intentionally drop or recreate the database. Back up existing data before applying migrations.
+The current source migration chain is:
+
+`804d92c144de` → `b2434a4de4ef` → `6c1e9b0f2a41` → `a1d4c9e7f203` → `c4e6a19b7d20` → `d7a2f9c1b604`.
+
+For a new empty schema created from the committed initial migration, apply the chain with:
+
+~~~bash
+flask --app backend/run.py db upgrade
+~~~
+
+For an existing database, inspect the actual tables, columns, indexes, foreign keys and Alembic revision before upgrading. The authentication migration now checks for its own previously manual/partial effects before adding them, but this does not replace a backup and schema inspection. In particular, the earlier developer database was reported at revision `804d92c144de` with authentication columns and `recovery_codes` already present, while `cartridges.printer_id` and `compatible_printer_models` were missing. The revised `b2434a4de4ef` migration adds only missing objects in that known case; do not stamp revisions manually. Review every later migration before applying it to important data.
+
+On future schema changes, generate migrations only after inspecting the diff, then review the generated Python. Never use `db.create_all()` to upgrade an existing database, and never drop, recreate or truncate existing application tables.
 
 ## 5. Administrator and demo data
 
@@ -120,13 +133,13 @@ The schema includes authentication state, encrypted TOTP storage, and recovery-c
 From the repository root:
 
 ~~~bash
-python run.py
+python backend/run.py
 ~~~
 
 Or:
 
 ~~~bash
-flask --app run.py run --debug
+flask --app backend/run.py run --debug
 ~~~
 
 The API is at http://127.0.0.1:5000/api/v1; health check: http://127.0.0.1:5000/api/v1/health. Flask also serves the frontend at http://127.0.0.1:5000/.
