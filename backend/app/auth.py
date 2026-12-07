@@ -6,7 +6,7 @@ from argon2 import PasswordHasher, exceptions as ae
 from cryptography.fernet import Fernet, InvalidToken
 from flask import Blueprint, current_app, jsonify, request, session
 from sqlalchemy import or_
-from .extensions import db, limiter
+from .extensions import bcrypt, db, limiter
 from .models import RecoveryCode, User
 
 bp = Blueprint("auth", __name__)
@@ -60,10 +60,16 @@ def login():
         return err("INVALID_CREDENTIALS", "Email or password is incorrect.", 401)
     if user.locked_until and user.locked_until.replace(tzinfo=timezone.utc) > now:
         return err("ACCOUNT_LOCKED", "Account temporarily locked.", 423)
+    password = str(data.get("password") or "")
+    legacy_bcrypt = False
     try:
-        valid = hasher.verify(user.password_hash, str(data.get("password") or ""))
-    except (ae.VerifyMismatchError, ae.InvalidHashError):
+        valid = hasher.verify(user.password_hash, password)
+    except ae.VerifyMismatchError:
         valid = False
+    except ae.InvalidHashError:
+        # Preserve administrator accounts created by the previous bcrypt bootstrap.
+        valid = bcrypt.check_password_hash(user.password_hash, password)
+        legacy_bcrypt = valid
     if not valid:
         user.failed_login_attempts += 1
         if user.failed_login_attempts >= 5:
@@ -71,8 +77,8 @@ def login():
             user.locked_until = now + timedelta(minutes=15)
         db.session.commit()
         return err("INVALID_CREDENTIALS", "Email or password is incorrect.", 401)
-    if hasher.check_needs_rehash(user.password_hash):
-        user.password_hash = hasher.hash(str(data["password"]))
+    if legacy_bcrypt or hasher.check_needs_rehash(user.password_hash):
+        user.password_hash = hasher.hash(password)
     user.failed_login_attempts = 0
     user.locked_until = None
     db.session.commit()
