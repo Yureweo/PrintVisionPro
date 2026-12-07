@@ -1,1 +1,1 @@
-from .core import User,Role,Permission,Printer,Cartridge,CartridgeHistory,Maintenance,ActivityLog
+from .core import User,Role,Permission,Printer,Cartridge,CartridgeHistory,Maintenance,ActivityLog, RecoveryCode
