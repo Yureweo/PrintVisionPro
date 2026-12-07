@@ -34,6 +34,15 @@ def poll_once():
             if device_status in {"unknown","other"}:status="warning"
             printer.status=status;printer.last_communication=now
             db.session.add(PrinterStatusHistory(printer_id=printer.id,status=status,metrics=metrics,collected_at=now))
+            if old_status != status:
+                from .models import PrinterAssignment
+                from .services.notification_service import enqueue
+                recipients=[x[0] for x in db.session.query(PrinterAssignment.user_id).filter_by(printer_id=printer.id).all()]
+                if recipients:
+                    title="Printer recovered" if status=="online" else "Printer unavailable"
+                    detail="Printer " + printer.name + " changed status to " + status + "."
+                    enqueue(recipients,title,detail,"warning" if status!="online" else "info","printer",printer.id,"printer:"+str(printer.id)+":"+status+":"+str(int(now.timestamp())))
+
         except Exception as exc:
             # Never include device credentials or raw protocol payloads in logs.
             reason="destination_policy" if isinstance(exc,ValueError) else ("timeout" if isinstance(exc,TimeoutError) else "monitoring_error")
