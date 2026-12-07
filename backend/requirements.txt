@@ -10,3 +10,4 @@ pyotp>=2.9,<3
 qrcode[pil]>=8,<9
 gunicorn>=23,<24
 pytest>=8,<9
+Flask-Cors>=5,<6
