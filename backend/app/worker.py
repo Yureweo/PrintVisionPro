@@ -38,7 +38,8 @@ def poll_once():
             # Never include device credentials or raw protocol payloads in logs.
             reason="destination_policy" if isinstance(exc,ValueError) else ("timeout" if isinstance(exc,TimeoutError) else "monitoring_error")
             printer.status="offline" if reason=="timeout" else "warning"
-            db.session.add(PrinterStatusHistory(printer_id=printer.id,status=printer.status,metrics={"availability":"unavailable"},error_code=reason,error_description=str(exc)[:450],collected_at=now))
+            safe_message={"destination_policy":"Destination rejected by administrator network policy","timeout":"SNMP device timed out","monitoring_error":"SNMP monitoring request failed"}[reason]
+            db.session.add(PrinterStatusHistory(printer_id=printer.id,status=printer.status,metrics={"availability":"unavailable"},error_code=reason,error_description=safe_message,collected_at=now))
             log.warning("Monitoring failed for printer_id=%s reason=%s",printer.id,reason)
         db.session.commit()
 
