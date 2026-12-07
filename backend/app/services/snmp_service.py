@@ -7,7 +7,7 @@ from flask import current_app
 from pysnmp.hlapi.v3arch.asyncio import (
     SnmpEngine, UsmUserData, CommunityData, UdpTransportTarget, ContextData,
     ObjectType, ObjectIdentity, get_cmd,
-    usmHMACSHAAuthProtocol, usmHMACSHA256AuthProtocol,
+    usmHMACSHAAuthProtocol, usmHMAC192SHA256AuthProtocol,
     usmAesCfb128Protocol, usmDESPrivProtocol,
 )
 
@@ -43,7 +43,7 @@ async def _get(config, printer):
         auth=CommunityData(community,mpModel=1)
     elif config.protocol=="snmpv3":
         if not config.username or not config.auth_key_encrypted:raise ValueError("SNMPv3 credentials are incomplete")
-        auth_protocol={"SHA":usmHMACSHAAuthProtocol,"SHA256":usmHMACSHA256AuthProtocol}.get(config.auth_protocol or "SHA")
+        auth_protocol={"SHA":usmHMACSHAAuthProtocol,"SHA256":usmHMAC192SHA256AuthProtocol}.get(config.auth_protocol or "SHA")
         if not auth_protocol:raise ValueError("Unsupported SNMPv3 authentication protocol")
         privacy_protocol={"AES":usmAesCfb128Protocol,"DES":usmDESPrivProtocol}.get(config.privacy_protocol or "AES")
         auth_key=decrypt(config.auth_key_encrypted)
