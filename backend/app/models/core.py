@@ -215,3 +215,40 @@ class PrinterCapability(db.Model):
     details = db.Column(db.JSON)
     checked_at = db.Column(db.DateTime, nullable=False, default=now)
     __table_args__ = (db.UniqueConstraint("printer_id", "capability", name="uq_printer_capability"),)
+
+
+class Notification(db.Model):
+    __tablename__ = "notifications"
+    id = db.Column(db.BigInteger, primary_key=True)
+    recipient_user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    dedupe_key = db.Column(db.String(190), nullable=False, unique=True)
+    severity = db.Column(db.Enum("info","warning","critical",name="notification_severity"), nullable=False, default="info")
+    title = db.Column(db.String(180), nullable=False)
+    message = db.Column(db.Text, nullable=False)
+    entity_type = db.Column(db.String(80))
+    entity_id = db.Column(db.String(80))
+    read_at = db.Column(db.DateTime)
+    created_at = db.Column(db.DateTime, nullable=False, default=now, index=True)
+
+
+class NotificationDelivery(db.Model):
+    __tablename__ = "notification_deliveries"
+    id = db.Column(db.BigInteger, primary_key=True)
+    notification_id = db.Column(db.BigInteger, db.ForeignKey("notifications.id", ondelete="CASCADE"), nullable=False)
+    channel = db.Column(db.String(20), nullable=False)
+    status = db.Column(db.String(20), nullable=False, default="pending")
+    attempt_count = db.Column(db.Integer, nullable=False, default=0)
+    last_error = db.Column(db.String(500))
+    next_attempt_at = db.Column(db.DateTime, nullable=False, default=now)
+    delivered_at = db.Column(db.DateTime)
+    created_at = db.Column(db.DateTime, nullable=False, default=now)
+    __table_args__ = (db.UniqueConstraint("notification_id","channel",name="uq_notification_delivery_channel"),)
+
+
+class NotificationPreference(db.Model):
+    __tablename__ = "notification_preferences"
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    channel = db.Column(db.String(20), nullable=False)
+    enabled = db.Column(db.Boolean, nullable=False, default=True)
+    __table_args__ = (db.UniqueConstraint("user_id","channel",name="uq_notification_preference"),)
