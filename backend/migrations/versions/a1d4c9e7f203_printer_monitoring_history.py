@@ -50,4 +50,3 @@ def downgrade():
     op.drop_index("ix_printer_status_history_printer_id",table_name="printer_status_history")
     op.drop_table("printer_status_history")
     op.drop_table("printer_monitoring_configs")
-    sa.Enum(name="monitoring_protocol").drop(op.get_bind(),checkfirst=True)
