@@ -129,3 +129,45 @@ The current API still does not enforce authentication or RBAC. Do not expose thi
 - SNMP behavior, supported OIDs, credential encryption/decryption, migration, worker locking, and real device connectivity have not been runtime-tested in this environment. Test against a lab printer before relying on telemetry.
 - No actual SNMP credentials, community strings, IP addresses or device configuration are committed.
 
+
+
+## Phase 4 — Priorities 3–5 implementation checkpoint (partial)
+
+### Notifications and integrations
+- Added persistent `Notification`, `NotificationDelivery`, and `NotificationPreference` models and migration `c4e6a19b7d20`.
+- Added in-app inbox API with unread count, severity filter, pagination, per-user read state and per-user email/Slack preferences.
+- Added database-backed email/Slack delivery queue, provider-acceptance tracking, six-attempt exponential retry, safe error-class recording and duplicate suppression.
+- Added SMTP delivery using Python `smtplib` with configurable TLS/SSL and Slack `chat.postMessage` using the standard library HTTP client.
+- Added administrator integration health and test endpoints. SMTP test reports server acceptance; Slack test requires API `ok=true`. Credentials remain environment-only and are not returned.
+- Printer status transitions and warehouse threshold alerts now generate in-app notifications and optional email/Slack delivery records.
+- Added a separate notification worker with MySQL advisory lock and graceful shutdown.
+
+### Warehouse and settings
+- Added `WarehouseThreshold`, `WarehouseAlert`, and `SystemSetting` models and migration `d7a2f9c1b604`.
+- Added administrator APIs to manage per-model/color minimum stock, review open/resolved alerts, and read/update a whitelist of non-secret persistent settings.
+- Added a standalone inventory worker that computes available stock from persisted cartridge rows, opens alerts below threshold, avoids duplicate open alerts, resolves alerts when stock recovers, and notifies admins/warehouse managers.
+- Added dashboard warehouse output for configured thresholds and open alert count.
+
+### Audit
+- Added administrator-only, read-only paginated audit API at `GET /api/v1/activity`, with actor, action, entity, text and date query filters.
+- Existing printer/cartridge/user/monitoring/settings/warehouse/notification events have differing coverage; the audit feed is not yet exhaustive.
+
+### Documentation
+- Added `docs/PRINTER_MONITORING.md`, `docs/NOTIFICATIONS.md`, and `docs/PHASE4_API_AND_OPERATIONS.md`.
+- Updated root and backend environment templates with private-network monitoring, SMTP and Slack settings.
+- README now links to monitoring and notification guides.
+
+### Explicitly incomplete
+- No complete frontend interfaces have yet been implemented for employee administration, notifications, settings, warehouse thresholds, audit browsing or monitoring configuration. Existing navigation still has placeholder states in these sections.
+- IPP is not implemented. SNMP monitoring is an initial best-effort SNMPv3/SNMPv2c GET implementation; no full table walks, robust supply color identification, HP-specific MIB decoding, or M480 device certification.
+- No 30-second connectivity schedule, separate 180-second detail schedule, bounded parallel polling pool, SNMP retry policy tuning, or remote printer configuration is implemented.
+- SMTP/Slack delivery and test endpoints are implemented but have not been tested against real providers. Provider credentials/configuration remain environment-only; no encrypted persistent integration settings.
+- Inventory worker checks configured minimum stock and resolves/reopens alerts. Refill deadlines, overdue refill alerts, compatibility gap alerts, maximum-refill automated notifications, and stock movement automation are not yet implemented.
+- Persistent settings are stored in MySQL but most values do not yet dynamically reconfigure running workers/session policy; operational secrets are not stored in the settings table.
+- Audit browsing API exists, but there is no frontend audit interface and not every event class in the master task is covered.
+- No automated test suite, migration, JavaScript syntax check, MySQL integration, browser interaction, worker process or external integration was executed in this environment.
+
+### Current migration chain
+`804d92c144de` → `b2434a4de4ef` → `6c1e9b0f2a41` → `a1d4c9e7f203` → `c4e6a19b7d20` → `d7a2f9c1b604`.
+
+Do not apply this chain to the user's local database until its current Alembic revision and actual schema are inspected and backed up. The previously reported local database was at `804d92c144de` with a missing `cartridges.printer_id` column; this feature branch does not repair that pre-existing partial-migration condition automatically.
