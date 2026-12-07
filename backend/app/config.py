@@ -24,6 +24,11 @@ class Config:
     SESSION_COOKIE_SAMESITE = "Lax"
     SESSION_COOKIE_SECURE = os.getenv("SESSION_COOKIE_SECURE", "false").lower() == "true"
     WTF_CSRF_TIME_LIMIT = 3600
+    SESSION_TYPE = 'sqlalchemy'
+    SESSION_PERMANENT = True
+    PERMANENT_SESSION_LIFETIME = 1800
+    SESSION_USE_SIGNER = True
+    TOTP_ENCRYPTION_KEY = os.getenv('TOTP_ENCRYPTION_KEY')
     DEMO_MODE = os.getenv("DEMO_MODE", "false").lower() == "true"
     DEBUG = os.getenv("FLASK_DEBUG", "0").lower() in {"1", "true", "yes"}
     CORS_ORIGINS = [
