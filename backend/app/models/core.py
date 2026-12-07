@@ -175,3 +175,43 @@ class InvitationToken(db.Model):
     used_at = db.Column(db.DateTime)
     revoked_at = db.Column(db.DateTime)
     created_at = db.Column(db.DateTime, nullable=False, default=now)
+
+
+class PrinterMonitoringConfig(db.Model):
+    __tablename__ = "printer_monitoring_configs"
+    id = db.Column(db.Integer, primary_key=True)
+    printer_id = db.Column(db.Integer, db.ForeignKey("printers.id", ondelete="CASCADE"), nullable=False, unique=True)
+    protocol = db.Column(db.Enum("snmpv3", "snmpv2c", "ipp", name="monitoring_protocol"), nullable=False, default="snmpv3")
+    port = db.Column(db.Integer, nullable=False, default=161)
+    username = db.Column(db.String(120))
+    auth_protocol = db.Column(db.String(30))
+    auth_key_encrypted = db.Column(db.Text)
+    privacy_protocol = db.Column(db.String(30))
+    privacy_key_encrypted = db.Column(db.Text)
+    community_encrypted = db.Column(db.Text)
+    enabled = db.Column(db.Boolean, nullable=False, default=False)
+    timeout_seconds = db.Column(db.Integer, nullable=False, default=3)
+    created_at = db.Column(db.DateTime, nullable=False, default=now)
+    updated_at = db.Column(db.DateTime, nullable=False, default=now, onupdate=now)
+
+
+class PrinterStatusHistory(db.Model):
+    __tablename__ = "printer_status_history"
+    id = db.Column(db.BigInteger, primary_key=True)
+    printer_id = db.Column(db.Integer, db.ForeignKey("printers.id", ondelete="CASCADE"), nullable=False, index=True)
+    status = db.Column(db.String(24), nullable=False)
+    metrics = db.Column(db.JSON, nullable=False, default=dict)
+    error_code = db.Column(db.String(120))
+    error_description = db.Column(db.String(500))
+    collected_at = db.Column(db.DateTime, nullable=False, default=now, index=True)
+
+
+class PrinterCapability(db.Model):
+    __tablename__ = "printer_capabilities"
+    id = db.Column(db.Integer, primary_key=True)
+    printer_id = db.Column(db.Integer, db.ForeignKey("printers.id", ondelete="CASCADE"), nullable=False)
+    capability = db.Column(db.String(120), nullable=False)
+    supported = db.Column(db.Boolean, nullable=False)
+    details = db.Column(db.JSON)
+    checked_at = db.Column(db.DateTime, nullable=False, default=now)
+    __table_args__ = (db.UniqueConstraint("printer_id", "capability", name="uq_printer_capability"),)
