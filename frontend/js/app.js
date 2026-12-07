@@ -44,7 +44,7 @@ function updateRoute() {
     link.classList.toggle("active", link.dataset.route === activeRoute);
     link.setAttribute("aria-current", link.dataset.route === activeRoute ? "page" : "false");
   });
-  if (route === "/not-found") {
+  if (!routes[route]) {
     $("#page-title").textContent = "Page not found";
     $("#breadcrumbs").textContent = "PRINTMANAGER / 404";
     $("#page-description").textContent = "The requested section does not exist.";
