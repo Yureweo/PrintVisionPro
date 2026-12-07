@@ -4,10 +4,10 @@ const esc=v=>String(v??"—").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">"
 const toast=(m,kind="info")=>{const n=document.createElement("div");n.className="toast "+kind;n.textContent=m;document.querySelector("#toast-region")?.append(n);setTimeout(()=>n.remove(),4500);};
 const table=(heads,rows)=>rows.length?'<div class="table-wrap"><table><thead><tr>'+heads.map(x=>'<th>'+esc(x)+'</th>').join("")+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map(x=>'<td>'+esc(x)+'</td>').join("")+'</tr>').join("")+'</tbody></table></div>':'<p class="empty-inline">No records found.</p>';
 const loading=()=>{root().innerHTML='<div class="panel loading">Loading data…</div>';};
-async function users(){
+async function users(query=""){
  loading();
  try{
-  const x=await api.get("/users?per_page=100");
+  const x=await api.get("/users?per_page=100"+(query?"&q="+encodeURIComponent(query):""));
   root().innerHTML='<section class="panel"><div class="toolbar"><button class="primary" data-p4="new-user">＋ Create employee</button><input id="p4-user-q" placeholder="Search employees"><button data-p4="search-users">Search</button></div><div class="table-wrap"><table><thead><tr><th>EMPLOYEE</th><th>EMAIL</th><th>DEPARTMENT</th><th>ROLE</th><th>STATUS</th><th>PRINTERS</th><th>ACTIONS</th></tr></thead><tbody>'+
   x.data.map(u=>'<tr><td>'+esc(u.full_name)+'<small>'+esc(u.username)+'</small></td><td>'+esc(u.email)+'</td><td>'+esc(u.department)+'</td><td>'+esc(u.roles.join(", "))+'</td><td>'+ (u.is_active?"Active":"Inactive")+'</td><td>'+u.assigned_printers.length+'</td><td class="actions"><button data-p4="invite" data-id="'+u.id+'">Invite</button><button data-p4="permissions" data-id="'+u.id+'" data-value="'+esc(u.permissions.join(","))+'">Permissions</button><button data-p4="assign" data-id="'+u.id+'">Assign printer</button><button data-p4="reset2fa" data-id="'+u.id+'">Reset 2FA</button><button data-p4="toggle" data-id="'+u.id+'" data-active="'+u.is_active+'">'+(u.is_active?"Disable":"Enable")+'</button></td></tr>').join("")+
   '</tbody></table></div><p>Invitation tokens are shown once; deliver them through a secure corporate channel.</p></section>';
