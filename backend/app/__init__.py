@@ -1,5 +1,3 @@
-from pathlib import Path
-
 from flask import Flask, send_from_directory
 from flask_cors import CORS
 
@@ -11,14 +9,15 @@ from .routes import register_blueprints
 
 def create_app(config_class=Config):
     frontend_dir = PROJECT_ROOT / "frontend"
-    app = Flask(
-        __name__,
-        static_folder=str(frontend_dir),
-        static_url_path="",
-    )
+    app = Flask(__name__, static_folder=str(frontend_dir), static_url_path="")
     app.config.from_object(config_class)
-    if hasattr(config_class, "validate"):
-        config_class.validate()
+
+    secret = app.config.get("SECRET_KEY")
+    database_url = app.config.get("SQLALCHEMY_DATABASE_URI")
+    if not secret or str(secret).startswith("replace-with"):
+        raise RuntimeError("SECRET_KEY is missing or still a placeholder. Set it in .env.")
+    if not database_url:
+        raise RuntimeError("DATABASE_URL is missing. Configure your local MySQL connection in .env.")
 
     db.init_app(app)
     migrate.init_app(app, db)
@@ -31,12 +30,9 @@ def create_app(config_class=Config):
 
     origins = app.config.get("CORS_ORIGINS", [])
     if origins:
-        CORS(
-            app,
-            resources={r"/api/*": {"origins": origins}},
-            supports_credentials=True,
-            allow_headers=["Content-Type", "X-CSRFToken"],
-        )
+        CORS(app, resources={r"/api/*": {"origins": origins}},
+             supports_credentials=True,
+             allow_headers=["Content-Type", "X-CSRFToken"])
 
     register_blueprints(app)
     register_error_handlers(app)
