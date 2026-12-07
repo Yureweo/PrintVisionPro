@@ -70,9 +70,10 @@ def create_app(config_class=Config):
             code = "printers.view" if method in {"GET", "HEAD"} else ("printers.delete" if method == "DELETE" else ("printers.create" if method == "POST" and path == "/api/v1/printers" else "printers.update"))
         elif path.startswith("/api/v1/cartridges"):
             code = "cartridges.view" if method in {"GET", "HEAD"} else ("cartridges.install" if path.endswith("/install") else ("cartridges.remove" if path.endswith("/remove") else ("cartridges.refill" if "refill" in path else ("cartridges.create" if method == "POST" and path == "/api/v1/cartridges" else "cartridges.update"))))
+        elif path.startswith("/api/v1/notifications"): code = "notifications.view"
         elif path.startswith("/api/v1/dashboard/warehouse"): code = "warehouse.view"
         elif path.startswith("/api/v1/dashboard"): code = "dashboard.view"
-        else: code = "dashboard.view"
+        else: code = "__deny_unmapped_endpoint__"
         if not has_permission(user, code):
             return jsonify({"success": False, "error": {"code": "FORBIDDEN", "message": "Permission denied."}}), 403
         parts = path.strip("/").split("/")
