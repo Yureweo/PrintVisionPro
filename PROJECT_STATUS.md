@@ -1,9 +1,29 @@
-# Project status — 2026-12-07
+# PRINTMANAGER project status
 
-## Phase 1 foundation
+## Native local runtime refactor
 
-Implemented: Flask factory/config/extensions; SQLAlchemy and Flask-Migrate integration; MySQL/PyMySQL config; core user/role/permission/printer/cartridge/history/maintenance/audit models; refill-count database constraint (0–8) and transactional service skeleton; health, dashboard, printer list/create and cartridge list/create APIs; Fetch-based dashboard; Docker Compose with persistent MySQL and health check; documentation and environment templates.
+Completed:
+- Removed the Dockerfile and Docker Compose configuration.
+- Added a root-level Flask entry point and made backend run/WSGI entry points work from the repository root.
+- Added .env loading, required secret/database configuration checks, local MySQL/PyMySQL utf8mb4 options, connection pre-ping, and clear startup errors for missing configuration.
+- Added Flask-hosted frontend support while retaining the optional port-8080 static server and Fetch API.
+- Restricted cross-origin API access to configured origins.
+- Added .venv/ and local secrets to Git ignore rules.
+- Rewrote setup documentation for Windows PowerShell, Windows CMD, and Linux.
 
-Not complete: authentication/session login/TOTP/recovery/invitations; authorization middleware/RBAC (API is development-network only); full CRUD and printer detail tabs; verified SNMP/IPP monitoring; cartridge compatibility and complete lifecycle APIs; warehouse thresholds; Slack/SMTP notifications; user/settings/activity endpoints; demo seed script and requested dataset; complete automated MySQL integration and concurrency tests; production hardening.
+Preserved:
+- Existing SQLAlchemy model declarations and relationships.
+- Existing Flask extensions, route blueprints, health/dashboard/printer/cartridge endpoints, cartridge service, and frontend modules.
 
-Verification: repository inspected before edits. Source was committed, but Docker, migrations and pytest were not executed in this connector environment. No feature should be treated as production-ready until those checks pass.
+Existing implementation limits:
+- No committed backend/migrations history existed at inspection time. Initialize it once with Flask-Migrate and commit the generated revisions.
+- No tests existed in the repository at inspection time.
+- User and Role models exist, but login, authentication, and RBAC enforcement are not implemented.
+- Printer monitoring (SNMP/IPP), background scheduler/tasks, inventory threshold processing, and notification delivery are not implemented.
+- No existing admin/demo bootstrap or backup scripts were present; no fake implementations are represented as completed.
+
+Validation:
+- Repository source/tree were inspected before edits and Docker infrastructure was removed from the repository.
+- GitHub connector writes were successful.
+- Local venv installation, Python imports, pytest, Flask startup, MySQL connectivity, migration execution, health HTTP request, and browser frontend/API integration could not be run in this environment and are not claimed as verified.
+- MySQL requires a separately installed/running MySQL 8.0+ service and manually provisioned database/user.
