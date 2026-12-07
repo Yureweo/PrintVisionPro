@@ -3,6 +3,7 @@ from .printers import bp as printers
 from .cartridges import bp as cartridges
 from .dashboard import bp as dashboard
 from .users import bp as users
+from .monitoring import bp as monitoring
 
 def register_blueprints(app):
     app.register_blueprint(health, url_prefix="/api/v1")
@@ -10,3 +11,4 @@ def register_blueprints(app):
     app.register_blueprint(cartridges, url_prefix="/api/v1/cartridges")
     app.register_blueprint(dashboard, url_prefix="/api/v1/dashboard")
     app.register_blueprint(users, url_prefix="/api/v1/users")
+    app.register_blueprint(monitoring, url_prefix="/api/v1/printers")
