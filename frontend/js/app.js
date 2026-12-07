@@ -2,7 +2,7 @@ import {api} from "./api.js";
 
 const $ = (selector, root = document) => root.querySelector(selector);
 const esc = value => String(value ?? "—").replace(/[&<>"']/g, char => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[char]));
-const state = {route: "/dashboard", printerPage: 1, cartridgePage: 1, printerQuery: "", cartridgeQuery: "", detailTab: "overview"};
+const state = {route: "/dashboard", printerPage: 1, cartridgePage: 1, printerQuery: "", cartridgeQuery: "", printerStatus: "", cartridgeStatus: "", cartridgeColor: "", printerSort: "name", cartridgeSort: "created_at", detailTab: "overview"};
 const routes = {
   "/dashboard": ["Infrastructure overview", "FLEET MANAGEMENT / DASHBOARD", "Monitor your printer fleet and consumables in one place."],
   "/printers": ["Printers", "FLEET MANAGEMENT / PRINTERS", "Search, inspect and manage registered printer records."],
@@ -142,8 +142,10 @@ async function printers() {
   try {
     const query = new URLSearchParams({page: state.printerPage, per_page: 50});
     if (state.printerQuery) query.set("q", state.printerQuery);
+    if (state.printerStatus) query.set("status", state.printerStatus);
+    query.set("sort", state.printerSort);
     const result = await api.get("/printers?" + query);
-    $("#app-view").innerHTML = `<section class="panel"><div class="toolbar"><input id="printer-search" placeholder="Search printers…" value="${esc(state.printerQuery)}"><button data-action="search-printers">Search</button><button class="primary" data-action="add-printer">＋ Add printer</button></div>${printerTable(result.data)}<div class="pagination">Page ${result.pagination.page} · ${result.pagination.total} records <button data-action="printer-next" ${result.pagination.page>=result.pagination.pages?"disabled":""}>Next →</button></div></section>`;
+    $("#app-view").innerHTML = `<section class="panel"><div class="toolbar"><input id="printer-search" placeholder="Search printers…" value="${esc(state.printerQuery)}"><select id="printer-status"><option value="">All statuses</option><option>online</option><option>offline</option><option>warning</option><option>critical</option><option>unknown</option></select><select id="printer-sort"><option value="name">Sort: name</option><option value="manufacturer">Manufacturer</option><option value="model">Model</option><option value="location">Location</option><option value="status">Status</option><option value="created_at">Recently added</option></select><button data-action="search-printers">Apply</button><button class="primary" data-action="add-printer">＋ Add printer</button></div>${printerTable(result.data)}<div class="pagination">Page ${result.pagination.page} · ${result.pagination.total} records <button data-action="printer-next" ${result.pagination.page>=result.pagination.pages?"disabled":""}>Next →</button></div></section>`;
   } catch (error) { $("#app-view").innerHTML = errorState(error, "refresh"); }
 }
 async function cartridges() {
@@ -151,8 +153,11 @@ async function cartridges() {
   try {
     const query = new URLSearchParams({page: state.cartridgePage, per_page: 50});
     if (state.cartridgeQuery) query.set("q", state.cartridgeQuery);
+    if (state.cartridgeStatus) query.set("status", state.cartridgeStatus);
+    if (state.cartridgeColor) query.set("color", state.cartridgeColor);
+    query.set("sort", state.cartridgeSort);
     const result = await api.get("/cartridges?" + query);
-    $("#app-view").innerHTML = `<section class="panel"><div class="toolbar"><input id="cartridge-search" placeholder="Search cartridges…" value="${esc(state.cartridgeQuery)}"><button data-action="search-cartridges">Search</button><button class="primary" data-action="add-cartridge">＋ Register cartridge</button></div>${cartridgeTable(result.data)}<div class="pagination">Page ${result.pagination.page} · ${result.pagination.total} records <button data-action="cartridge-next" ${result.pagination.page>=result.pagination.pages?"disabled":""}>Next →</button></div></section>`;
+    $("#app-view").innerHTML = `<section class="panel"><div class="toolbar"><input id="cartridge-search" placeholder="Search cartridges…" value="${esc(state.cartridgeQuery)}"><select id="cartridge-status"><option value="">All statuses</option><option>available</option><option>installed</option><option>sent_for_refill</option><option>returned_from_refill</option><option>depleted</option><option>retired</option></select><select id="cartridge-color"><option value="">All colors</option><option>black</option><option>cyan</option><option>magenta</option><option>yellow</option></select><select id="cartridge-sort"><option value="created_at">Sort: newest</option><option value="serial_number">Serial</option><option value="model">Model</option><option value="color">Color</option><option value="status">Status</option><option value="refill_count">Refill count</option></select><button data-action="search-cartridges">Apply</button><button class="primary" data-action="add-cartridge">＋ Register cartridge</button></div>${cartridgeTable(result.data)}<div class="pagination">Page ${result.pagination.page} · ${result.pagination.total} records <button data-action="cartridge-next" ${result.pagination.page>=result.pagination.pages?"disabled":""}>Next →</button></div></section>`;
   } catch (error) { $("#app-view").innerHTML = errorState(error, "refresh"); }
 }
 async function warehouse() {
@@ -240,8 +245,8 @@ document.addEventListener("click", async event => {
   if (target.dataset.action === "refresh") { render(state.route ? location.hash.slice(1) : "/dashboard"); return; }
   if (target.dataset.action === "add-printer") { showModal("Add printer",printerFields,{},"new-printer"); return; }
   if (target.dataset.action === "add-cartridge") { showModal("Register cartridge",cartridgeFields,{},"new-cartridge"); return; }
-  if (target.dataset.action === "search-printers") { state.printerQuery=$("#printer-search").value.trim();state.printerPage=1;printers();return; }
-  if (target.dataset.action === "search-cartridges") { state.cartridgeQuery=$("#cartridge-search").value.trim();state.cartridgePage=1;cartridges();return; }
+  if (target.dataset.action === "search-printers") { state.printerQuery=$("#printer-search").value.trim();state.printerStatus=$("#printer-status").value;state.printerSort=$("#printer-sort").value;state.printerPage=1;printers();return; }
+  if (target.dataset.action === "search-cartridges") { state.cartridgeQuery=$("#cartridge-search").value.trim();state.cartridgeStatus=$("#cartridge-status").value;state.cartridgeColor=$("#cartridge-color").value;state.cartridgeSort=$("#cartridge-sort").value;state.cartridgePage=1;cartridges();return; }
   if (target.dataset.action === "printer-next") {state.printerPage++;printers();return;}
   if (target.dataset.action === "cartridge-next") {state.cartridgePage++;cartridges();return;}
 });
