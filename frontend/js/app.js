@@ -29,7 +29,10 @@ function setApiState(text, good = false) {
 }
 function updateRoute() {
   const requested = location.hash.replace(/^#/, "") || "/dashboard";
-  const route = requested.split("?")[0];
+  const [route, queryString = ""] = requested.split("?");
+  const params = new URLSearchParams(queryString);
+  if (route === "/printers") state.printerStatus = params.get("status") || state.printerStatus;
+  if (route === "/cartridges") { state.cartridgeStatus = params.get("status") || state.cartridgeStatus; state.cartridgeColor = params.get("color") || state.cartridgeColor; }
   const detailMatch = route.match(/^\/printer-detail\/(\d+)$/) || route.match(/^\/printer\/(\d+)$/);
   if (detailMatch) {
     state.route = routes["/printers"];
@@ -58,9 +61,15 @@ function updateRoute() {
   $("#sidebar").classList.remove("mobile-open");
   render(route);
 }
-function navigate(route) {
-  if (!routes[route]) route = "/not-found";
-  if (location.hash !== "#" + route) history.pushState({}, "", "#" + route);
+function navigate(destination) {
+  const [route, queryString = ""] = destination.split("?");
+  if (!routes[route]) history.pushState({}, "", "#/not-found");
+  else {
+    const params = new URLSearchParams(queryString);
+    if (route === "/printers") state.printerStatus = params.get("status") || "";
+    if (route === "/cartridges") { state.cartridgeStatus = params.get("status") || ""; state.cartridgeColor = params.get("color") || ""; }
+    history.pushState({}, "", "#" + destination);
+  }
   updateRoute();
 }
 window.addEventListener("hashchange", updateRoute);
