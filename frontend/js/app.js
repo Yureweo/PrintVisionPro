@@ -30,13 +30,20 @@ function setApiState(text, good = false) {
 function updateRoute() {
   const requested = location.hash.replace(/^#/, "") || "/dashboard";
   const route = requested.split("?")[0];
+  const detailMatch = route.match(/^\\/printer-detail\\/(\\d+)$/) || route.match(/^\\/printer\\/(\\d+)$/);
+  if (detailMatch) {
+    state.route = routes["/printers"];
+    document.querySelectorAll("#primary-nav a").forEach(link => link.classList.toggle("active", link.dataset.route === "/printers"));
+    printerDetail(detailMatch[1]);
+    $("#sidebar").classList.remove("mobile-open");
+    return;
+  }
   state.route = routes[route] || null;
   const activeRoute = state.route ? route : "/not-found";
   document.querySelectorAll("#primary-nav a").forEach(link => {
     link.classList.toggle("active", link.dataset.route === activeRoute);
     link.setAttribute("aria-current", link.dataset.route === activeRoute ? "page" : "false");
   });
-  if (route === "/printer") state.route = routes["/printers"];
   if (route === "/not-found") {
     $("#page-title").textContent = "Page not found";
     $("#breadcrumbs").textContent = "PRINTMANAGER / 404";
@@ -179,7 +186,7 @@ async function printerDetail(id) {
     $("#breadcrumbs").textContent = "FLEET MANAGEMENT / PRINTERS / DETAILS";
     $("#page-description").textContent = printer.manufacturer + " " + printer.model;
     $("#app-view").innerHTML = `<section class="panel detail-panel"><button data-navigate="/printers">← Back to printers</button>
-      <div class="tabs"><button data-tab="overview" class="active">Overview</button><button data-tab="consumables">Consumables</button><button data-tab="network">Network</button><button data-tab="configuration">Configuration</button><button data-tab="maintenance">Maintenance</button></div>
+      <div class="tabs"><button data-tab="overview" class="${state.detailTab==="overview"?"active":""}">Overview</button><button data-tab="consumables" class="${state.detailTab==="consumables"?"active":""}">Consumables</button><button data-tab="network" class="${state.detailTab==="network"?"active":""}">Network</button><button data-tab="configuration" class="${state.detailTab==="configuration"?"active":""}">Configuration</button><button data-tab="maintenance" class="${state.detailTab==="maintenance"?"active":""}">Maintenance</button></div>
       <div class="detail-content" id="detail-content">${detailTabContent(state.detailTab,printer,status.data,consumables.data,history.data)}</div></section>`;
     $("#app-view").dataset.printerId = id;
   } catch (error) { $("#app-view").innerHTML = errorState(error, "refresh"); }
@@ -301,6 +308,5 @@ $("#mobile-menu").addEventListener("click",()=>$("#sidebar").classList.toggle("m
 window.addEventListener("printmanager:unauthorized",()=>toast("Authentication is not implemented. Protected account actions are unavailable.","error"));
 
 const initialRoute=location.hash.replace(/^#/, "");
-if(initialRoute.startsWith("/printer-detail/")) printerDetail(initialRoute.split("/").pop());
-else if(initialRoute.startsWith("/printer/")) printerDetail(initialRoute.split("/").pop());
-else { if(!initialRoute) history.replaceState({}, "", "#/dashboard"); updateRoute(); }
+if(!initialRoute) history.replaceState({}, "", "#/dashboard");
+updateRoute();
