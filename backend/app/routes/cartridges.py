@@ -43,6 +43,12 @@ def listing():
     page = max(request.args.get("page", 1, type=int), 1)
     size = min(max(request.args.get("per_page", 20, type=int), 1), 100)
     query = Cartridge.query
+    from ..security import current_user, is_admin
+    actor = current_user()
+    if actor and not is_admin(actor):
+        from ..models import PrinterAssignment
+        assigned = db.session.query(PrinterAssignment.printer_id).filter_by(user_id=actor.id)
+        query = query.filter((Cartridge.printer_id.in_(assigned)) | (Cartridge.printer_id.is_(None)))
     term = request.args.get("q", "").strip()
     if term:
         like = f"%{term}%"
