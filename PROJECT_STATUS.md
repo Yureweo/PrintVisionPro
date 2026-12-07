@@ -171,3 +171,25 @@ The current API still does not enforce authentication or RBAC. Do not expose thi
 `804d92c144de` → `b2434a4de4ef` → `6c1e9b0f2a41` → `a1d4c9e7f203` → `c4e6a19b7d20` → `d7a2f9c1b604`.
 
 Do not apply this chain to the user's local database until its current Alembic revision and actual schema are inspected and backed up. The previously reported local database was at `804d92c144de` with a missing `cartridges.printer_id` column; this feature branch does not repair that pre-existing partial-migration condition automatically.
+
+
+## Phase 4 — frontend and migration-reconciliation checkpoint
+
+- Added `frontend/js/phase4-admin.js` using only Vanilla JavaScript and the existing Fetch API client.
+- Added employee directory and create/invite/permission/assign/unassign/activate-disable/2FA-reset actions; invitation tokens are displayed once for secure manual delivery.
+- Added in-app notification inbox, mark-read action and email/Slack preference controls.
+- Added warehouse stock, threshold and alert views with threshold creation.
+- Added persistent settings form and SMTP/Slack test actions.
+- Added administrator audit event table.
+- Loaded the module from the existing frontend page and replaced the stale security banner with a development-build warning. Existing React/framework-free frontend architecture is preserved.
+- The admin views are functional first-pass interfaces, not polished enterprise UX: search/filter/pagination coverage is limited, several actions use browser prompts, printer monitoring configuration/history has no dedicated frontend tab yet, and there is no comprehensive mobile/responsive UI review.
+
+### Existing partial migration reconciliation
+- Updated the existing `b2434a4de4ef` authentication migration to inspect the current schema and add only missing recovery-code, cartridge relationship and user-auth objects. This specifically addresses the previously reported developer DB state where authentication columns/recovery table existed but the Alembic version remained at `804d92c144de`, and cartridge printer columns were missing.
+- The migration creates a named printer FK and missing index when needed. It does not delete data. This change is in the feature branch; it has not been executed against the local MySQL database.
+- README migration/startup instructions now use the committed migration directory and `backend/run.py`; they no longer instruct users to run `db init`.
+
+### Verification remains pending
+- No Python test suite was run; no MySQL migration was applied; no JavaScript parser/browser run was possible through the connected GitHub repository editor.
+- No SNMP printer, SMTP server or Slack workspace was available for live integration checks.
+- The branch contains implementation work but is not yet ready for corporate IT acceptance until the user runs the documented backup/schema checks, migrations, tests, browser workflows and lab-device tests.
