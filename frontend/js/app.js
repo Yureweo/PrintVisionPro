@@ -89,8 +89,6 @@ function render(route) {
   if (route === "/dashboard") return dashboard();
   if (route === "/printers") return printers();
   if (route === "/cartridges") return cartridges();
-  if (route === "/warehouse") return warehouse();
-  if (route === "/activity") return activity();
   if (["/users", "/notifications", "/settings"]) {
     $("#app-view").innerHTML = unavailable(routes[route][0], routes[route][2]);
     return;
