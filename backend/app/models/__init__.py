@@ -1,1 +1,1 @@
-from .core import User, Role, Permission, Printer, PrinterAssignment, InvitationToken, Cartridge, CartridgeHistory, Maintenance, ActivityLog, RecoveryCode
+from .core import (User, Role, Permission, Printer, PrinterAssignment, InvitationToken, Cartridge, CartridgeHistory, Maintenance, ActivityLog, RecoveryCode, PrinterMonitoringConfig, PrinterStatusHistory, PrinterCapability)
