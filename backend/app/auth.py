@@ -1,13 +1,13 @@
 """Argon2 authentication, server sessions, TOTP and recovery codes."""
 from datetime import datetime, timedelta, timezone
-import base64, io, secrets
+import base64, io, secrets, hashlib
 import pyotp, qrcode
 from argon2 import PasswordHasher, exceptions as ae
 from cryptography.fernet import Fernet, InvalidToken
 from flask import Blueprint, current_app, jsonify, request, session
 from sqlalchemy import or_
 from .extensions import bcrypt, db, limiter
-from .models import RecoveryCode, User
+from .models import RecoveryCode, User, InvitationToken, ActivityLog
 
 bp = Blueprint("auth", __name__)
 hasher = PasswordHasher()
@@ -195,3 +195,30 @@ def change_password():
     db.session.commit()
     session.clear()
     return jsonify({"success": True, "data": None, "message": "Password changed; sign in again."})
+
+
+@bp.post("/invitations/accept")
+@limiter.limit("10 per minute")
+def accept_invitation():
+    data = request.get_json(silent=True) or {}
+    token = str(data.get("token") or "")
+    password = str(data.get("password") or "")
+    if not token or len(password) < 12:
+        return err("VALIDATION_ERROR", "Invitation token and password of at least 12 characters are required.", 422)
+    digest = hashlib.sha256(token.encode()).hexdigest()
+    row = InvitationToken.query.filter_by(token_hash=digest, used_at=None, revoked_at=None).with_for_update().first()
+    now = datetime.now(timezone.utc)
+    if not row or row.expires_at.replace(tzinfo=timezone.utc) <= now:
+        return err("INVALID_INVITATION", "Invitation is invalid or expired.", 400)
+    user = db.session.get(User, row.user_id)
+    if not user or user.is_active or user.deleted_at:
+        return err("INVALID_INVITATION", "Invitation is no longer valid.", 400)
+    user.password_hash = hasher.hash(password)
+    user.is_active = True
+    row.used_at = now
+    db.session.add(ActivityLog(user_id=user.id, action="user.invitation_accepted", entity_type="user", entity_id=str(user.id), details={}))
+    db.session.commit()
+    session.clear()
+    current_app.session_interface.regenerate(session)
+    session["pending_2fa_user_id"] = user.id
+    return jsonify({"success": True, "data": {"requires_2fa_enrollment": True}})
