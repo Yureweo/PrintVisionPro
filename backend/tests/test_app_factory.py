@@ -138,3 +138,32 @@ def test_api_requires_authentication_and_admin_login_requires_2fa():
     assert login_response.get_json()["data"]["requires_2fa_enrollment"] is True
     with app.app_context():
         db.drop_all()
+
+
+def test_user_permission_and_printer_assignment_scope():
+    app = make_app()
+    with app.app_context():
+        from backend.app.models import Permission, PrinterAssignment
+        role = Role(name="USER")
+        permission = Permission(code="printers.view", description="View assigned printers")
+        user = User(username="employee", email="employee@example.test", full_name="Employee",
+                    password_hash=PasswordHasher().hash("employee-password-123"), is_active=True)
+        user.roles.append(role)
+        user.permissions.append(permission)
+        assigned = Printer(name="Assigned", model="M480", manufacturer="HP")
+        unassigned = Printer(name="Private", model="M404", manufacturer="HP")
+        db.session.add_all([user, assigned, unassigned])
+        db.session.flush()
+        db.session.add(PrinterAssignment(user_id=user.id, printer_id=assigned.id))
+        db.session.commit()
+        user_id, assigned_id, unassigned_id = user.id, assigned.id, unassigned.id
+    client = app.test_client()
+    with client.session_transaction() as sess:
+        sess["user_id"] = user_id
+    listing = client.get("/api/v1/printers")
+    assert listing.status_code == 200
+    assert [row["id"] for row in listing.get_json()["data"]] == [assigned_id]
+    assert client.get(f"/api/v1/printers/{unassigned_id}").status_code == 404
+    assert client.get(f"/api/v1/printers/{assigned_id}").status_code == 200
+    with app.app_context():
+        db.drop_all()
