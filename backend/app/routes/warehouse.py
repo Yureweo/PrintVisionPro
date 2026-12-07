@@ -2,7 +2,7 @@
 from flask import Blueprint,jsonify,request
 from sqlalchemy import func
 from ..extensions import db
-from ..models import Cartridge,WarehouseThreshold,WarehouseAlert
+from ..models import Cartridge,WarehouseThreshold,WarehouseAlert,ActivityLog
 from ..security import current_user,is_admin
 bp=Blueprint("warehouse",__name__)
 def admin():
@@ -29,6 +29,7 @@ def save_threshold():
  x=WarehouseThreshold.query.filter_by(cartridge_model=model,color=color).first()
  if not x:x=WarehouseThreshold(cartridge_model=model,color=color);db.session.add(x)
  x.minimum_stock=minimum;x.refill_deadline_days=deadline;x.compatible_printer_models=d.get("compatible_printer_models") or []
+ actor=current_user();db.session.add(ActivityLog(user_id=actor.id,action="warehouse.threshold_changed",entity_type="warehouse_threshold",entity_id=str(x.id),details={"model":model,"color":color,"minimum_stock":minimum}))
  db.session.commit()
  return jsonify({"data":{"model":model,"color":color,"minimum_stock":minimum,"refill_deadline_days":deadline}})
 @bp.get("/alerts")
