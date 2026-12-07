@@ -170,7 +170,7 @@ The current API still does not enforce authentication or RBAC. Do not expose thi
 ### Current migration chain
 `804d92c144de` → `b2434a4de4ef` → `6c1e9b0f2a41` → `a1d4c9e7f203` → `c4e6a19b7d20` → `d7a2f9c1b604`.
 
-Do not apply this chain to the user's local database until its current Alembic revision and actual schema are inspected and backed up. The previously reported local database was at `804d92c144de` with a missing `cartridges.printer_id` column; this feature branch does not repair that pre-existing partial-migration condition automatically.
+Do not apply this chain to the user's local database until its current Alembic revision and actual schema are inspected and backed up. The previously reported local database was at `804d92c144de` with a missing `cartridges.printer_id` column; the updated b2434a4de4ef migration checks for existing objects and adds only missing effects for that known partial state; this behavior remains unverified against the local MySQL instance.
 
 
 ## Phase 4 — frontend and migration-reconciliation checkpoint
