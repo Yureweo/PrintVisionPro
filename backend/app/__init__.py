@@ -1,6 +1,7 @@
 from flask import Flask, jsonify, request, session, send_from_directory
 from flask_cors import CORS
 from flask_session import Session
+from cryptography.fernet import Fernet
 
 from .config import Config, PROJECT_ROOT
 from .extensions import bcrypt, csrf, db, limiter, migrate
@@ -24,6 +25,14 @@ def create_app(config_class=Config):
         raise RuntimeError("SECRET_KEY is missing or still a placeholder. Set it in .env.")
     if not database_url:
         raise RuntimeError("DATABASE_URL is missing. Configure your local MySQL connection in .env.")
+
+    totp_key = app.config.get("TOTP_ENCRYPTION_KEY")
+    if not totp_key or str(totp_key).startswith("replace-with"):
+        raise RuntimeError("TOTP_ENCRYPTION_KEY is missing. Generate a Fernet key and set it in .env.")
+    try:
+        Fernet(totp_key.encode() if isinstance(totp_key, str) else totp_key)
+    except (ValueError, TypeError) as exc:
+        raise RuntimeError("TOTP_ENCRYPTION_KEY must be a valid Fernet key.") from exc
 
     db.init_app(app)
     app.config["SESSION_SQLALCHEMY"] = db
