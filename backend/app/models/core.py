@@ -43,6 +43,11 @@ class User(db.Model, Timestamps):
     password_hash = db.Column(db.String(255), nullable=False)
     is_active = db.Column(db.Boolean, nullable=False, default=True)
     deleted_at = db.Column(db.DateTime)
+    failed_login_attempts = db.Column(db.Integer, nullable=False, default=0)
+    locked_until = db.Column(db.DateTime)
+    totp_secret_encrypted = db.Column(db.Text)
+    totp_enabled = db.Column(db.Boolean, nullable=False, default=False)
+    last_login_at = db.Column(db.DateTime)
     roles = db.relationship("Role", secondary=user_roles, lazy="selectin")
 
 
@@ -132,3 +137,12 @@ class ActivityLog(db.Model):
     entity_id = db.Column(db.String(80))
     details = db.Column(db.JSON)
     created_at = db.Column(db.DateTime, nullable=False, default=now, index=True)
+
+
+class RecoveryCode(db.Model):
+    __tablename__ = "recovery_codes"
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    code_hash = db.Column(db.String(255), nullable=False)
+    used_at = db.Column(db.DateTime)
+    created_at = db.Column(db.DateTime, nullable=False, default=now)
