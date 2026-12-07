@@ -1,4 +1,4 @@
-from flask import Blueprint, jsonify
+from flask import Blueprint, jsonify, current_app
 from sqlalchemy import func
 
 from ..extensions import db
@@ -28,7 +28,8 @@ def overview():
     return jsonify({"data": {
         "printers": printers,
         "cartridges": cartridges,
-        "demo_mode": False,
+        "at_refill_limit": Cartridge.query.filter(Cartridge.refill_count >= 8).count(),
+        "demo_mode": current_app.config.get("DEMO_MODE", False),
         "monitoring": "not_configured",
     }})
 
@@ -42,7 +43,7 @@ def printer_statistics():
 @bp.get("/cartridge-statistics")
 def cartridge_statistics():
     _, cartridges = _stats()
-    return jsonify({"data": {"total": sum(cartridges.values()), **cartridges}})
+    return jsonify({"data": {"total": sum(cartridges.values()), **cartridges, "at_refill_limit": Cartridge.query.filter(Cartridge.refill_count >= 8).count()}})
 
 
 @bp.get("/warehouse")
