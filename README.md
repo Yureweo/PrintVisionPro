@@ -105,7 +105,14 @@ No committed migration history existed when the repository was inspected. Run db
 
 ## 5. Administrator and demo data
 
-The current schema has User and Role records but no implemented login/authentication or authorization enforcement. No administrator/demo bootstrap scripts existed in the inspected project; those are not silently simulated by this refactor. Create users only through a reviewed, secure bootstrap process once authentication is implemented. Demo inventory should be loaded only after an explicit seed dataset and script are added.
+The repository includes a safe interactive create_admin.py bootstrap and an idempotent seed_demo_data.py helper. Run after migrations:
+
+~~~bash
+python scripts/create_admin.py
+python scripts/seed_demo_data.py
+~~~
+
+The schema has User and Role records but no implemented login/authentication or authorization enforcement. The administrator helper creates a user and Administrator role record only; it does not enable login. The demo helper inserts clearly marked demo printer/cartridge rows. Do not treat these rows as live stock.
 
 ## 6. Start the Flask backend
 
@@ -145,17 +152,17 @@ Run:
 python -m pytest backend/tests
 ~~~
 
-There was no existing automated test suite in the repository. Add integration tests against a disposable test database before production use. The health endpoint performs a real SELECT 1 and reports database availability.
+A small SQLite-backed Flask factory/health/frontend smoke test suite is included. Run it with the command above. It does not test MySQL-specific behavior; add MySQL integration tests against a disposable database before production use.
 
 ## 9. Database backup
 
-A native backup helper is not included yet. With MySQL client utilities installed, a manual backup can be made with:
+A native backup helper is included. With MySQL client utilities installed and DATABASE_URL configured, run:
 
 ~~~bash
-mysqldump --host=127.0.0.1 --user=printmanager_user --password --default-character-set=utf8mb4 printmanager > printmanager-backup.sql
+python scripts/backup_database.py
 ~~~
 
-The command prompts for the password. Store backups securely and test restores periodically.
+The helper uses mysqldump, reads credentials from DATABASE_URL, and writes a timestamped file under backups/. Store backups securely and test restores periodically.
 
 ## Troubleshooting
 
