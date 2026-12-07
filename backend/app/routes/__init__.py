@@ -1,0 +1,6 @@
+from .health import bp as health
+from .printers import bp as printers
+from .cartridges import bp as cartridges
+from .dashboard import bp as dashboard
+def register_blueprints(app):
+ app.register_blueprint(health,url_prefix='/api/v1'); app.register_blueprint(printers,url_prefix='/api/v1/printers'); app.register_blueprint(cartridges,url_prefix='/api/v1/cartridges'); app.register_blueprint(dashboard,url_prefix='/api/v1/dashboard')
