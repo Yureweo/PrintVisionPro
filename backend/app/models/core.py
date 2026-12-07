@@ -53,7 +53,7 @@ class User(db.Model, Timestamps):
     department = db.Column(db.String(120))
     slack_username = db.Column(db.String(80))
     permissions = db.relationship("Permission", secondary=user_permissions, lazy="selectin")
-    printer_assignments = db.relationship("PrinterAssignment", back_populates="user", cascade="all, delete-orphan")
+    printer_assignments = db.relationship("PrinterAssignment", foreign_keys="PrinterAssignment.user_id", back_populates="user", cascade="all, delete-orphan")
 
 
 class Printer(db.Model, Timestamps):
