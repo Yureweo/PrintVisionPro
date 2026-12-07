@@ -319,7 +319,7 @@ async function cartridgeAction(id,action) {
 $("#refresh").addEventListener("click",updateRoute);
 $("#collapse-sidebar").addEventListener("click",()=>$("#sidebar").classList.toggle("collapsed"));
 $("#mobile-menu").addEventListener("click",()=>$("#sidebar").classList.toggle("mobile-open"));
-window.addEventListener("printmanager:unauthorized",()=>toast("Authentication is not implemented. Protected account actions are unavailable.","error"));
+window.addEventListener("printmanager:unauthorized",()=>{ if(!location.pathname.endsWith("/login.html")) location.href="login.html"; });
 
 const initialRoute=location.hash.replace(/^#/, "");
 if(!initialRoute) history.replaceState({}, "", "#/dashboard");
