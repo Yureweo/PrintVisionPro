@@ -190,7 +190,7 @@ The helper uses mysqldump, reads credentials from DATABASE_URL, and writes a tim
 
 ## Security and feature status
 
-This is a development foundation, not production-ready. Printer and cartridge APIs are not protected by implemented authentication/RBAC. Do not expose it to untrusted networks. User administration, notifications, settings persistence, administrator-only audit browsing, printer SNMP/IPP monitoring, scheduled connectivity/inventory checks, and production hardening remain future work. Live printer readings are not available; stored status values are clearly distinguished from telemetry.
+This is an incomplete development build, not production-ready. It now includes an initial RBAC/employee onboarding layer, assignment-scoped printer APIs, SNMPv3-preferred monitoring foundations, persistent notifications with SMTP/Slack delivery workers, warehouse thresholds, settings storage, and an administrator audit API. IPP, complete MIB decoding, polished frontend coverage, exhaustive event wiring, advanced monitoring schedules, full settings runtime application and production hardening remain incomplete. Do not expose it to untrusted networks.
 
 
 ## Authentication setup
