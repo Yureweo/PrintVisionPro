@@ -205,3 +205,7 @@ Grant explicit permission codes using `PUT /api/v1/users/<id>` with a `permissio
 ## Printer monitoring (early SNMP implementation)
 
 See [docs/PRINTER_MONITORING.md](docs/PRINTER_MONITORING.md) for allow-list configuration, SNMPv3 setup, worker startup and known telemetry limitations. Monitoring is disabled until explicit private CIDRs are configured and an administrator enables a registered printer. IPP and full consumable-table decoding are not yet implemented.
+
+## Notifications and integrations
+
+See [docs/NOTIFICATIONS.md](docs/NOTIFICATIONS.md) for in-app inbox APIs, SMTP/Slack configuration, integration tests and the standalone notification worker. SMTP/Slack are environment-configured; the backend reports safe configuration metadata only.
