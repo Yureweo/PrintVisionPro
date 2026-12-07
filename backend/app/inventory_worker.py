@@ -16,13 +16,15 @@ def check_inventory():
   key=rule.cartridge_model+":"+rule.color
   alert=WarehouseAlert.query.filter_by(alert_key=key).first()
   if stock<rule.minimum_stock:
+   reopened=not alert or alert.status=="resolved"
    if not alert:
     alert=WarehouseAlert(alert_key=key,cartridge_model=rule.cartridge_model,color=rule.color,available_stock=stock,status="open")
     db.session.add(alert);db.session.flush()
-    recipients=[u.id for u in User.query.filter_by(is_active=True).all() if any(r.name.upper() in {"ADMIN","ADMINISTRATOR"} for r in u.roles) or any(p.code=="warehouse.manage" for p in u.permissions)]
-    enqueue(recipients,"Warehouse stock below threshold",f"{rule.cartridge_model} {rule.color}: {stock} available; minimum is {rule.minimum_stock}.","critical" if stock==0 else "warning","warehouse_alert",alert.id,"warehouse:"+key+":"+str(alert.id))
    else:
     alert.available_stock=stock;alert.status="open";alert.resolved_at=None
+   if reopened:
+    recipients=[u.id for u in User.query.filter_by(is_active=True).all() if any(r.name.upper() in {"ADMIN","ADMINISTRATOR"} for r in u.roles) or any(p.code=="warehouse.manage" for p in u.permissions)]
+    enqueue(recipients,"Warehouse stock below threshold",f"{rule.cartridge_model} {rule.color}: {stock} available; minimum is {rule.minimum_stock}.","critical" if stock==0 else "warning","warehouse_alert",alert.id,"warehouse:"+key+":"+str(alert.id)+":"+str(int(datetime.now(timezone.utc).timestamp())))
   elif alert and alert.status=="open":
    alert.available_stock=stock;alert.status="resolved";alert.resolved_at=datetime.now(timezone.utc)
  db.session.commit()
