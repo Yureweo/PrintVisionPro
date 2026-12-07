@@ -1,1 +1,50 @@
-<!doctype html><html lang='en'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><title>PRINTMANAGER · Fleet overview</title><link rel='stylesheet' href='css/app.css'></head><body><div class='shell'><aside class='sidebar'><div class='brand'><b>P</b> PRINTMANAGER</div><div class='workspace'>CORPORATE IT</div><nav><a class='active'>◫ &nbsp; Overview</a><a>▤ &nbsp; Printers</a><a>▧ &nbsp; Cartridges</a><a>▦ &nbsp; Warehouse</a></nav><div class='user'>IT WORKSPACE<small>Phase 1 foundation</small></div></aside><main><header><div><small>FLEET MANAGEMENT / OVERVIEW</small><h1>Infrastructure overview</h1><p>Monitor your printer fleet and consumables in one place.</p></div><div><span id='api-state'>Connecting…</span> <button id='refresh'>↻ Refresh</button></div></header><div id='notice' class='notice hidden'></div><section class='metrics'><article><label>Total printers</label><strong id='total-printers'>—</strong><small>Registered devices</small></article><article><label>Online</label><strong id='online'>—</strong><small>Currently reachable</small></article><article><label>Offline / critical</label><strong id='offline'>—</strong><small>Requires attention</small></article><article><label>Warehouse stock</label><strong id='stock'>—</strong><small>Available cartridges</small></article></section><section class='panel'><h2>Printer fleet</h2><p>Database records from PRINTMANAGER API</p><table><thead><tr><th>DEVICE</th><th>MODEL</th><th>LOCATION</th><th>IP ADDRESS</th><th>STATUS</th></tr></thead><tbody id='printer-rows'><tr><td colspan='5'>Loading…</td></tr></tbody></table></section><section class='panel'><h2>Cartridge inventory</h2><p>Individual cartridge lifecycle records</p><table><thead><tr><th>SERIAL</th><th>MODEL</th><th>COLOR</th><th>STATUS</th><th>REFILLS</th></tr></thead><tbody id='cartridge-rows'><tr><td colspan='5'>Loading…</td></tr></tbody></table></section><footer>PRINTMANAGER · Enterprise Printer Fleet Management</footer></main></div><script type='module' src='js/app.js'></script></body></html>
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>PRINTMANAGER · Fleet overview</title>
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<div class="shell">
+  <aside class="sidebar" id="sidebar">
+    <div class="brand"><b>P</b> <span>PRINTMANAGER</span></div>
+    <div class="workspace">CORPORATE IT</div>
+    <nav id="primary-nav" aria-label="Main navigation">
+      <a href="#/dashboard" data-route="/dashboard" class="active">◫ &nbsp; Dashboard</a>
+      <a href="#/printers" data-route="/printers">▤ &nbsp; Printers</a>
+      <a href="#/cartridges" data-route="/cartridges">▧ &nbsp; Cartridges</a>
+      <a href="#/warehouse" data-route="/warehouse">▦ &nbsp; Warehouse</a>
+      <a href="#/users" data-route="/users">♙ &nbsp; Users</a>
+      <a href="#/notifications" data-route="/notifications">♧ &nbsp; Notifications</a>
+      <a href="#/activity" data-route="/activity">≡ &nbsp; Activity Logs</a>
+      <a href="#/settings" data-route="/settings">⚙ &nbsp; Settings</a>
+    </nav>
+    <div class="sidebar-bottom">
+      <button id="collapse-sidebar" class="sidebar-toggle" type="button" aria-label="Collapse sidebar">⇤ Collapse</button>
+      <div class="user">IT WORKSPACE<small>PRINTMANAGER</small></div>
+    </div>
+  </aside>
+  <main class="main-content">
+    <header class="page-header">
+      <div class="header-copy">
+        <div class="breadcrumbs" id="breadcrumbs">FLEET MANAGEMENT / DASHBOARD</div>
+        <h1 id="page-title">Infrastructure overview</h1>
+        <p id="page-description">Monitor your printer fleet and consumables in one place.</p>
+      </div>
+      <div class="header-actions">
+        <span id="api-state" class="api-state">Connecting…</span>
+        <button id="mobile-menu" class="mobile-menu" type="button" aria-label="Open navigation">☰</button>
+        <button id="refresh" type="button">↻ Refresh</button>
+      </div>
+    </header>
+    <div id="toast-region" class="toast-region" aria-live="polite"></div>
+    <section id="app-view" aria-live="polite"><div class="panel loading">Loading PRINTMANAGER…</div></section>
+    <footer>PRINTMANAGER · Enterprise Printer Fleet Management</footer>
+  </main>
+</div>
+<div id="modal-root"></div>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
