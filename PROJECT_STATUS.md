@@ -66,3 +66,40 @@ The current API still does not enforce authentication or RBAC. Do not expose thi
 ### Required environment additions
 - `TOTP_ENCRYPTION_KEY`: Fernet key generated with `python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"`.
 - `SECRET_KEY` must be a unique high-entropy secret. Keep both values out of Git and logs.
+
+
+## Phase 4 — Priority 1 implementation checkpoint (branch: `phase4/priority1-rbac-user-management`)
+
+### Implemented in repository source
+- Added persistent employee profile fields for department and Slack username.
+- Added direct user-permission assignments in addition to the existing role-permission model.
+- Added `PrinterAssignment` with unique user/printer pairs, assigning actor, timestamps and cascading ownership.
+- Added `InvitationToken` persistence with SHA-256 token hashes, 72-hour expiry, single-use state and revocation state. Raw invitation tokens are returned once by the administrator endpoint and are not stored.
+- Added employee API: paginated/searchable listing, permission catalogue, employee creation, profile/role/permission updates, activation/deactivation, soft deletion, invitation issuance/revocation, 2FA reset and printer assignment/removal.
+- Added invitation acceptance with a 12-character minimum password, Argon2 hashing, single-use/expiry validation and forced TOTP enrollment.
+- Replaced the blanket non-admin API denial with centralized permission evaluation. Admin roles retain full access; non-admin API access requires explicit direct or role permissions.
+- Restricted printer list results to assigned printers and return 404 for inaccessible printer detail resources. Installed-cartridge detail access is checked against the associated printer; cartridge lists show assigned-printer cartridges and unassigned warehouse stock.
+- Added audit events for employee creation/update/status/deletion, invitations, permission-affecting updates, assignment changes, 2FA reset, login failures and logout.
+- Added migration `6c1e9b0f2a41_user_rbac_and_invitations.py`, chained from the verified GitHub migration head `b2434a4de4ef`. It adds only new columns/tables/indexes and does not drop or rewrite existing business data.
+- Added a mocked-database test for employee permission checks and printer assignment isolation.
+
+### API additions
+- `GET/POST /api/v1/users`
+- `GET /api/v1/users/permissions`
+- `PUT /api/v1/users/<id>`
+- `POST /api/v1/users/<id>/invite`
+- `DELETE /api/v1/users/<id>/invitations`
+- `POST /api/v1/users/<id>/status`
+- `DELETE /api/v1/users/<id>` (soft delete)
+- `POST /api/v1/users/<id>/reset-2fa`
+- `PUT/DELETE /api/v1/users/<id>/printers/<printer_id>`
+- `POST /api/v1/auth/invitations/accept`
+
+### Important limitations / verification
+- This is a Priority 1 source implementation checkpoint, not completion of Phase 4.
+- GitHub source was edited on a feature branch. The local Windows working copy and local MySQL database were not modified.
+- Migration has been authored but NOT executed against MySQL. Back up the database and inspect the actual Alembic revision/schema before applying it.
+- Tests were added but have NOT been run in this environment. No runtime, MySQL, browser, SMTP, Slack, SNMP or physical-printer verification is claimed.
+- Non-admin permissions are intentionally deny-by-default. A non-admin needs the matching permission and an explicit printer assignment for printer resources. The employee administration endpoints remain administrator-only.
+- Follow-up hardening still needed: enforce assignment scope in every printer-related nested endpoint and dashboard maintenance query; complete user-facing employee UI; ensure admin 2FA reset forces enrollment before normal access; add per-user notification preferences.
+- Priorities 2–5 (SNMP/IPP monitoring and workers, notification integrations, inventory automation, persistent settings, complete audit UI and remaining frontend) remain unimplemented at this checkpoint.
