@@ -1,6 +1,6 @@
 from backend.app import create_app
 from backend.app.extensions import db
-from backend.app.models import ActivityLog, Cartridge, CartridgeHistory, Printer, Role, User
+from backend.app.models import ActivityLog, Cartridge, CartridgeHistory, InvitationToken, Printer, Role, User
 from argon2 import PasswordHasher
 
 
