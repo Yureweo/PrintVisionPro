@@ -103,3 +103,29 @@ The current API still does not enforce authentication or RBAC. Do not expose thi
 - Non-admin permissions are intentionally deny-by-default. A non-admin needs the matching permission and an explicit printer assignment for printer resources. The employee administration endpoints remain administrator-only.
 - Follow-up hardening still needed: enforce assignment scope in every printer-related nested endpoint and dashboard maintenance query; complete user-facing employee UI; ensure admin 2FA reset forces enrollment before normal access; add per-user notification preferences.
 - Priorities 2–5 (SNMP/IPP monitoring and workers, notification integrations, inventory automation, persistent settings, complete audit UI and remaining frontend) remain unimplemented at this checkpoint.
+
+
+## Phase 4 — Priority 2 monitoring foundation (partial)
+
+### Implemented in source
+- Added persistent `PrinterMonitoringConfig`, `PrinterStatusHistory`, and `PrinterCapability` models and migration `a1d4c9e7f203`, chained after Priority 1 migration `6c1e9b0f2a41`.
+- Added PySNMP dependency and SNMP GET collection for system description, uptime, host-resource printer status, and a best-effort first Printer-MIB supply entry. Missing/unsupported supply values remain unavailable (null); they are not represented as zero.
+- SNMPv3 is the default protocol. SNMPv2c requires explicit server-side `ALLOW_SNMP_V2C=true`. Credentials are Fernet-encrypted using the existing TOTP encryption key and never included in API responses.
+- Monitoring targets must be explicitly registered printers with a private unicast IP inside `MONITORING_ALLOWED_NETWORKS`. An empty allow-list denies all targets. Loopback, link-local, multicast, public and unapproved addresses are rejected.
+- Added administrator-only monitoring configuration and history endpoints. Configuration returns safe metadata only.
+- Added a separate worker process with graceful SIGINT/SIGTERM shutdown, sequential polling, and a MySQL advisory lock to prevent duplicate worker instances. Monitoring errors are sanitized before being written to history/logs.
+- Added tests for network allow-list enforcement and fail-closed behavior; tests have not been executed here.
+
+### Monitoring API and worker
+- `GET/PUT /api/v1/printers/<id>/monitoring`
+- `GET /api/v1/printers/<id>/monitoring/history`
+- From the `backend` directory: `python -m app.worker`
+- Configure `MONITORING_ALLOWED_NETWORKS` as comma-separated private CIDRs, for example `10.20.0.0/16,192.168.50.0/24`. Configure `ALLOW_SNMP_V2C=false` unless legacy v2c is explicitly approved.
+
+### Known gaps — do not infer support
+- IPP is not implemented; the monitoring API currently accepts SNMPv3 and opt-in SNMPv2c only.
+- No SNMP walk/table traversal, vendor-specific HP MIB support, reliable multi-supply color mapping, 30-second connectivity scheduler, remote configuration, or model-specific M480 validation is implemented yet. The first-supply read is best-effort and must not be treated as full consumable telemetry.
+- The worker currently runs a detailed poll loop at `MONITORING_INTERVAL_SECONDS` (default 180 seconds); it does not yet implement a separate 30-second connectivity schedule or a bounded parallel task pool.
+- SNMP behavior, supported OIDs, credential encryption/decryption, migration, worker locking, and real device connectivity have not been runtime-tested in this environment. Test against a lab printer before relying on telemetry.
+- No actual SNMP credentials, community strings, IP addresses or device configuration are committed.
+
