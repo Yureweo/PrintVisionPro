@@ -71,6 +71,9 @@ def create_app(config_class=Config):
         elif path.startswith("/api/v1/cartridges"):
             code = "cartridges.view" if method in {"GET", "HEAD"} else ("cartridges.install" if path.endswith("/install") else ("cartridges.remove" if path.endswith("/remove") else ("cartridges.refill" if "refill" in path else ("cartridges.create" if method == "POST" and path == "/api/v1/cartridges" else "cartridges.update"))))
         elif path.startswith("/api/v1/integrations"): code = "settings.manage"
+        elif path.startswith("/api/v1/warehouse"): code = "warehouse.view" if method in {"GET","HEAD"} else "warehouse.manage"
+        elif path.startswith("/api/v1/activity"): code = "activity.view"
+        elif path.startswith("/api/v1/settings"): code = "settings.view" if method in {"GET","HEAD"} else "settings.manage"
         elif path.startswith("/api/v1/notifications"): code = "notifications.view"
         elif path.startswith("/api/v1/dashboard/warehouse"): code = "warehouse.view"
         elif path.startswith("/api/v1/dashboard"): code = "dashboard.view"
