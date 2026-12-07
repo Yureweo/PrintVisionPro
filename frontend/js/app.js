@@ -251,7 +251,7 @@ document.addEventListener("click", async event => {
     if (id) await printerDetail(id);
     return;
   }
-  if (target.dataset.action === "refresh") { render(state.route ? location.hash.slice(1) : "/dashboard"); return; }
+  if (target.dataset.action === "refresh") { updateRoute(); return; }
   if (target.dataset.action === "add-printer") { showModal("Add printer",printerFields,{},"new-printer"); return; }
   if (target.dataset.action === "add-cartridge") { showModal("Register cartridge",cartridgeFields,{},"new-cartridge"); return; }
   if (target.dataset.action === "search-printers") { state.printerQuery=$("#printer-search").value.trim();state.printerStatus=$("#printer-status").value;state.printerSort=$("#printer-sort").value;state.printerPage=1;printers();return; }
@@ -316,7 +316,7 @@ async function cartridgeAction(id,action) {
   catch(e){toast(e.message,"error");}
 }
 
-$("#refresh").addEventListener("click",()=>render(location.hash.slice(1)||"/dashboard"));
+$("#refresh").addEventListener("click",updateRoute);
 $("#collapse-sidebar").addEventListener("click",()=>$("#sidebar").classList.toggle("collapsed"));
 $("#mobile-menu").addEventListener("click",()=>$("#sidebar").classList.toggle("mobile-open"));
 window.addEventListener("printmanager:unauthorized",()=>toast("Authentication is not implemented. Protected account actions are unavailable.","error"));
