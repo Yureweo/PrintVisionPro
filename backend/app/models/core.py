@@ -1,23 +1,134 @@
-from datetime import datetime,timezone
+from datetime import datetime, timezone
 from ..extensions import db
-now=lambda:datetime.now(timezone.utc)
-user_roles=db.Table('user_roles',db.Column('user_id',db.ForeignKey('users.id',ondelete='CASCADE'),primary_key=True),db.Column('role_id',db.ForeignKey('roles.id',ondelete='CASCADE'),primary_key=True))
-role_permissions=db.Table('role_permissions',db.Column('role_id',db.ForeignKey('roles.id',ondelete='CASCADE'),primary_key=True),db.Column('permission_id',db.ForeignKey('permissions.id',ondelete='CASCADE'),primary_key=True))
+
+now = lambda: datetime.now(timezone.utc)
+
+user_roles = db.Table(
+    "user_roles",
+    db.Column("user_id", db.ForeignKey("users.id", ondelete="CASCADE"), primary_key=True),
+    db.Column("role_id", db.ForeignKey("roles.id", ondelete="CASCADE"), primary_key=True),
+)
+role_permissions = db.Table(
+    "role_permissions",
+    db.Column("role_id", db.ForeignKey("roles.id", ondelete="CASCADE"), primary_key=True),
+    db.Column("permission_id", db.ForeignKey("permissions.id", ondelete="CASCADE"), primary_key=True),
+)
+
+
 class Timestamps:
- created_at=db.Column(db.DateTime,nullable=False,default=now); updated_at=db.Column(db.DateTime,nullable=False,default=now,onupdate=now)
-class Role(db.Model,Timestamps):
- __tablename__='roles'; id=db.Column(db.Integer,primary_key=True); name=db.Column(db.String(60),unique=True,nullable=False); permissions=db.relationship('Permission',secondary=role_permissions,lazy='selectin')
-class Permission(db.Model,Timestamps):
- __tablename__='permissions'; id=db.Column(db.Integer,primary_key=True); code=db.Column(db.String(100),unique=True,nullable=False); description=db.Column(db.String(255))
-class User(db.Model,Timestamps):
- __tablename__='users'; id=db.Column(db.Integer,primary_key=True); username=db.Column(db.String(80),unique=True,nullable=False,index=True); email=db.Column(db.String(254),unique=True,nullable=False,index=True); full_name=db.Column(db.String(160),nullable=False); password_hash=db.Column(db.String(255),nullable=False); is_active=db.Column(db.Boolean,nullable=False,default=True); deleted_at=db.Column(db.DateTime); roles=db.relationship('Role',secondary=user_roles,lazy='selectin')
-class Printer(db.Model,Timestamps):
- __tablename__='printers'; id=db.Column(db.Integer,primary_key=True); name=db.Column(db.String(120),nullable=False); manufacturer=db.Column(db.String(80),nullable=False,default='HP'); model=db.Column(db.String(120),nullable=False); serial_number=db.Column(db.String(120),unique=True); ip_address=db.Column(db.String(45),unique=True); mac_address=db.Column(db.String(17)); hostname=db.Column(db.String(255)); location=db.Column(db.String(180)); department=db.Column(db.String(120)); status=db.Column(db.Enum('online','offline','warning','critical','unknown',name='printer_status'),nullable=False,default='unknown'); firmware_version=db.Column(db.String(100)); last_communication=db.Column(db.DateTime); is_active=db.Column(db.Boolean,nullable=False,default=True); deleted_at=db.Column(db.DateTime,index=True)
-class Cartridge(db.Model,Timestamps):
- __tablename__='cartridges'; id=db.Column(db.Integer,primary_key=True); serial_number=db.Column(db.String(120),unique=True,nullable=False); manufacturer=db.Column(db.String(80),nullable=False,default='HP'); model=db.Column(db.String(120),nullable=False); color=db.Column(db.Enum('black','cyan','magenta','yellow',name='cartridge_color'),nullable=False); status=db.Column(db.Enum('installed','available','sent_for_refill','returned_from_refill','depleted','retired',name='cartridge_status'),nullable=False,default='available'); location=db.Column(db.String(180),nullable=False,default='Main warehouse'); refill_count=db.Column(db.Integer,nullable=False,default=0); notes=db.Column(db.Text); __table_args__=(db.CheckConstraint('refill_count >= 0 AND refill_count <= 8',name='ck_cartridge_refills_0_8'),db.Index('ix_cartridge_stock','status','model','color'))
+    created_at = db.Column(db.DateTime, nullable=False, default=now)
+    updated_at = db.Column(db.DateTime, nullable=False, default=now, onupdate=now)
+
+
+class Role(db.Model, Timestamps):
+    __tablename__ = "roles"
+    id = db.Column(db.Integer, primary_key=True)
+    name = db.Column(db.String(60), unique=True, nullable=False)
+    permissions = db.relationship("Permission", secondary=role_permissions, lazy="selectin")
+
+
+class Permission(db.Model, Timestamps):
+    __tablename__ = "permissions"
+    id = db.Column(db.Integer, primary_key=True)
+    code = db.Column(db.String(100), unique=True, nullable=False)
+    description = db.Column(db.String(255))
+
+
+class User(db.Model, Timestamps):
+    __tablename__ = "users"
+    id = db.Column(db.Integer, primary_key=True)
+    username = db.Column(db.String(80), unique=True, nullable=False, index=True)
+    email = db.Column(db.String(254), unique=True, nullable=False, index=True)
+    full_name = db.Column(db.String(160), nullable=False)
+    password_hash = db.Column(db.String(255), nullable=False)
+    is_active = db.Column(db.Boolean, nullable=False, default=True)
+    deleted_at = db.Column(db.DateTime)
+    roles = db.relationship("Role", secondary=user_roles, lazy="selectin")
+
+
+class Printer(db.Model, Timestamps):
+    __tablename__ = "printers"
+    id = db.Column(db.Integer, primary_key=True)
+    name = db.Column(db.String(120), nullable=False)
+    manufacturer = db.Column(db.String(80), nullable=False, default="HP")
+    model = db.Column(db.String(120), nullable=False)
+    serial_number = db.Column(db.String(120), unique=True)
+    ip_address = db.Column(db.String(45), unique=True)
+    mac_address = db.Column(db.String(17))
+    hostname = db.Column(db.String(255))
+    location = db.Column(db.String(180))
+    department = db.Column(db.String(120))
+    status = db.Column(
+        db.Enum("online", "offline", "warning", "critical", "unknown", name="printer_status"),
+        nullable=False,
+        default="unknown",
+    )
+    firmware_version = db.Column(db.String(100))
+    last_communication = db.Column(db.DateTime)
+    is_active = db.Column(db.Boolean, nullable=False, default=True)
+    deleted_at = db.Column(db.DateTime, index=True)
+    cartridges = db.relationship("Cartridge", back_populates="printer")
+
+
+class Cartridge(db.Model, Timestamps):
+    __tablename__ = "cartridges"
+    id = db.Column(db.Integer, primary_key=True)
+    serial_number = db.Column(db.String(120), unique=True, nullable=False)
+    manufacturer = db.Column(db.String(80), nullable=False, default="HP")
+    model = db.Column(db.String(120), nullable=False)
+    color = db.Column(
+        db.Enum("black", "cyan", "magenta", "yellow", name="cartridge_color"),
+        nullable=False,
+    )
+    status = db.Column(
+        db.Enum(
+            "installed", "available", "sent_for_refill", "returned_from_refill",
+            "depleted", "retired", name="cartridge_status"
+        ),
+        nullable=False,
+        default="available",
+    )
+    location = db.Column(db.String(180), nullable=False, default="Main warehouse")
+    refill_count = db.Column(db.Integer, nullable=False, default=0)
+    notes = db.Column(db.Text)
+    printer_id = db.Column(db.Integer, db.ForeignKey("printers.id", ondelete="RESTRICT"))
+    compatible_printer_models = db.Column(db.JSON)
+    printer = db.relationship("Printer", back_populates="cartridges")
+    __table_args__ = (
+        db.CheckConstraint("refill_count >= 0 AND refill_count <= 8", name="ck_cartridge_refills_0_8"),
+        db.Index("ix_cartridge_stock", "status", "model", "color"),
+    )
+
+
 class CartridgeHistory(db.Model):
- __tablename__='cartridge_history'; id=db.Column(db.BigInteger,primary_key=True); cartridge_id=db.Column(db.Integer,db.ForeignKey('cartridges.id',ondelete='RESTRICT'),nullable=False,index=True); actor_user_id=db.Column(db.Integer,db.ForeignKey('users.id',ondelete='SET NULL')); action=db.Column(db.String(50),nullable=False); from_status=db.Column(db.String(40)); to_status=db.Column(db.String(40)); notes=db.Column(db.Text); created_at=db.Column(db.DateTime,nullable=False,default=now)
-class Maintenance(db.Model,Timestamps):
- __tablename__='maintenance'; id=db.Column(db.Integer,primary_key=True); printer_id=db.Column(db.Integer,db.ForeignKey('printers.id',ondelete='RESTRICT'),nullable=False,index=True); title=db.Column(db.String(180),nullable=False); description=db.Column(db.Text); status=db.Column(db.Enum('open','in_progress','completed','cancelled',name='maintenance_status'),nullable=False,default='open'); performed_by=db.Column(db.String(160)); completed_at=db.Column(db.DateTime)
+    __tablename__ = "cartridge_history"
+    id = db.Column(db.BigInteger, primary_key=True)
+    cartridge_id = db.Column(db.Integer, db.ForeignKey("cartridges.id", ondelete="RESTRICT"), nullable=False, index=True)
+    actor_user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="SET NULL"))
+    action = db.Column(db.String(50), nullable=False)
+    from_status = db.Column(db.String(40))
+    to_status = db.Column(db.String(40))
+    notes = db.Column(db.Text)
+    created_at = db.Column(db.DateTime, nullable=False, default=now)
+
+
+class Maintenance(db.Model, Timestamps):
+    __tablename__ = "maintenance"
+    id = db.Column(db.Integer, primary_key=True)
+    printer_id = db.Column(db.Integer, db.ForeignKey("printers.id", ondelete="RESTRICT"), nullable=False, index=True)
+    title = db.Column(db.String(180), nullable=False)
+    description = db.Column(db.Text)
+    status = db.Column(db.Enum("open", "in_progress", "completed", "cancelled", name="maintenance_status"), nullable=False, default="open")
+    performed_by = db.Column(db.String(160))
+    completed_at = db.Column(db.DateTime)
+
+
 class ActivityLog(db.Model):
- __tablename__='activity_logs'; id=db.Column(db.BigInteger,primary_key=True); user_id=db.Column(db.Integer,db.ForeignKey('users.id',ondelete='SET NULL')); action=db.Column(db.String(120),nullable=False); entity_type=db.Column(db.String(80),nullable=False); entity_id=db.Column(db.String(80)); details=db.Column(db.JSON); created_at=db.Column(db.DateTime,nullable=False,default=now,index=True)
+    __tablename__ = "activity_logs"
+    id = db.Column(db.BigInteger, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="SET NULL"))
+    action = db.Column(db.String(120), nullable=False)
+    entity_type = db.Column(db.String(80), nullable=False)
+    entity_id = db.Column(db.String(80))
+    details = db.Column(db.JSON)
+    created_at = db.Column(db.DateTime, nullable=False, default=now, index=True)
