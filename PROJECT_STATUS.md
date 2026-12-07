@@ -38,3 +38,29 @@ The current API still does not enforce authentication or RBAC. Do not expose thi
 - Automated test cases were added but have **not** been executed in this environment.
 - No MySQL instance was connected, no migration was generated/applied, and no browser session was used to verify interactive behavior.
 - Therefore no runtime behavior, database persistence, or browser integration is claimed as tested.
+
+
+## Phase 3 — authentication foundation (partial; not production-ready)
+
+### Implemented in GitHub
+- Added Argon2 password verification and rehash-on-login.
+- Added login rate limiting and a five-failure temporary account lockout.
+- Added SQLAlchemy-backed Flask-Session server-side sessions with a 30-minute lifetime.
+- Added TOTP enrollment with QR/otpauth provisioning, encrypted TOTP secret persistence using a Fernet key from environment configuration, six-digit verification, and one-time hashed recovery codes.
+- Added recovery-code regeneration, logout, current-user and password-change endpoints.
+- Updated administrator bootstrap to use Argon2 and prevent creating a second bootstrap administrator.
+- Added a login/enrollment page and redirect to it when the API returns 401.
+- Added a default-deny API boundary: all application API routes require a session; non-administrator API access is denied until printer assignment and section permission enforcement exist.
+- Added authentication dependencies and account fields/models.
+
+### Not implemented / must not be inferred
+- Employee invitation tokens, account activation workflow, password-reset delivery, account-management APIs, administrator 2FA reset, permission CRUD, user-to-printer assignments, and granular role/permission enforcement.
+- Non-administrator users currently cannot use application API sections. This is an intentional fail-closed restriction, not completed USER functionality.
+- Printer monitoring (SNMPv3/v2c, IPP), printer metrics/history, remote configuration, APScheduler worker, warehouse thresholds, notifications (SMTP/Slack/in-app), notification retry queue, and settings persistence remain unimplemented.
+- Existing printer/cartridge business routes are authenticated, but full per-user resource authorization and admin-only audit browsing are not complete.
+- No migration files were generated or applied in this environment. Generate and review a migration for new User columns and the RecoveryCode table against a disposable copy of the existing MySQL schema before upgrading any existing database.
+- No local Python environment, MySQL server, browser, SNMP device, SMTP server or Slack workspace was available for execution testing. No tests are claimed as run.
+
+### Required environment additions
+- `TOTP_ENCRYPTION_KEY`: Fernet key generated with `python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"`.
+- `SECRET_KEY` must be a unique high-entropy secret. Keep both values out of Git and logs.
