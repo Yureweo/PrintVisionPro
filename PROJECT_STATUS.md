@@ -158,7 +158,7 @@ The current API still does not enforce authentication or RBAC. Do not expose thi
 - README now links to monitoring and notification guides.
 
 ### Explicitly incomplete
-- No complete frontend interfaces have yet been implemented for employee administration, notifications, settings, warehouse thresholds, audit browsing or monitoring configuration. Existing navigation still has placeholder states in these sections.
+- First-pass Vanilla JS pages now cover employee directory/actions, notification inbox/preferences, warehouse thresholds/alerts, non-secret settings, integration tests and audit browsing. These are not fully polished or complete: advanced filters/pagination, printer monitoring configuration UI, delivery history, comprehensive responsive review and richer forms remain outstanding.
 - IPP is not implemented. SNMP monitoring is an initial best-effort SNMPv3/SNMPv2c GET implementation; no full table walks, robust supply color identification, HP-specific MIB decoding, or M480 device certification.
 - No 30-second connectivity schedule, separate 180-second detail schedule, bounded parallel polling pool, SNMP retry policy tuning, or remote printer configuration is implemented.
 - SMTP/Slack delivery and test endpoints are implemented but have not been tested against real providers. Provider credentials/configuration remain environment-only; no encrypted persistent integration settings.
