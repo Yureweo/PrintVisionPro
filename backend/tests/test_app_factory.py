@@ -1,6 +1,7 @@
 from backend.app import create_app
 from backend.app.extensions import db
-from backend.app.models import ActivityLog, Cartridge, CartridgeHistory, Printer
+from backend.app.models import ActivityLog, Cartridge, CartridgeHistory, Printer, Role, User
+from argon2 import PasswordHasher
 
 
 class TestConfig:
@@ -18,7 +19,17 @@ def make_app():
     app = create_app(TestConfig)
     with app.app_context():
         db.create_all()
+        role = Role(name="User")
+        user = User(username="test-user", email="test@example.test", full_name="Test User", password_hash=PasswordHasher().hash("test-password-123"), is_active=True)
+        user.roles.append(role)
+        db.session.add(user)
+        db.session.commit()
     return app
+
+
+def login(client):
+    with client.session_transaction() as sess:
+        sess["user_id"] = 1
 
 
 def test_health_endpoint_with_test_database():
@@ -42,6 +53,7 @@ def test_flask_serves_frontend_index():
 def test_printer_create_update_detail_and_deactivate():
     app = make_app()
     client = app.test_client()
+    login(client)
     created = client.post("/api/v1/printers", json={
         "name": "Test device", "model": "Model X", "manufacturer": "Acme"
     })
@@ -60,6 +72,7 @@ def test_printer_create_update_detail_and_deactivate():
 def test_cartridge_lifecycle_compatibility_history_and_audit():
     app = make_app()
     client = app.test_client()
+    login(client)
     printer = client.post("/api/v1/printers", json={
         "name": "Office device", "model": "Laser 500", "manufacturer": "Acme"
     }).get_json()["data"]
@@ -95,6 +108,7 @@ def test_cartridge_lifecycle_compatibility_history_and_audit():
 def test_cartridge_refill_limit_is_enforced():
     app = make_app()
     client = app.test_client()
+    login(client)
     created = client.post("/api/v1/cartridges", json={
         "serial_number": "CART-LIMIT", "model": "Toner Y", "color": "cyan"
     }).get_json()["data"]
