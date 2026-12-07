@@ -209,3 +209,7 @@ See [docs/PRINTER_MONITORING.md](docs/PRINTER_MONITORING.md) for allow-list conf
 ## Notifications and integrations
 
 See [docs/NOTIFICATIONS.md](docs/NOTIFICATIONS.md) for in-app inbox APIs, SMTP/Slack configuration, integration tests and the standalone notification worker. SMTP/Slack are environment-configured; the backend reports safe configuration metadata only.
+
+## Phase 4 API and workers
+
+See [docs/PHASE4_API_AND_OPERATIONS.md](docs/PHASE4_API_AND_OPERATIONS.md) for employee/RBAC, monitoring, notification, warehouse, settings, audit API references, worker startup commands and safe migration guidance. Feature coverage and verification limitations are tracked in [PROJECT_STATUS.md](PROJECT_STATUS.md).
