@@ -131,7 +131,7 @@ def status(printer_id):
     printer = _get_printer(printer_id)
     if not printer:
         return jsonify({"error": {"code": "not_found", "message": "Printer not found"}}), 404
-    return jsonify({"data": {"status": printer.status, "last_communication": None,
+    return jsonify({"data": {"status": printer.status, "last_communication": printer.last_communication.isoformat() if printer.last_communication else None,
                              "monitoring": "not_configured", "telemetry_available": False}})
 
 
