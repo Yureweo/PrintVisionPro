@@ -66,3 +66,130 @@ The current API still does not enforce authentication or RBAC. Do not expose thi
 ### Required environment additions
 - `TOTP_ENCRYPTION_KEY`: Fernet key generated with `python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"`.
 - `SECRET_KEY` must be a unique high-entropy secret. Keep both values out of Git and logs.
+
+
+## Phase 4 — Priority 1 implementation checkpoint (branch: `phase4/priority1-rbac-user-management`)
+
+### Implemented in repository source
+- Added persistent employee profile fields for department and Slack username.
+- Added direct user-permission assignments in addition to the existing role-permission model.
+- Added `PrinterAssignment` with unique user/printer pairs, assigning actor, timestamps and cascading ownership.
+- Added `InvitationToken` persistence with SHA-256 token hashes, 72-hour expiry, single-use state and revocation state. Raw invitation tokens are returned once by the administrator endpoint and are not stored.
+- Added employee API: paginated/searchable listing, permission catalogue, employee creation, profile/role/permission updates, activation/deactivation, soft deletion, invitation issuance/revocation, 2FA reset and printer assignment/removal.
+- Added invitation acceptance with a 12-character minimum password, Argon2 hashing, single-use/expiry validation and forced TOTP enrollment.
+- Replaced the blanket non-admin API denial with centralized permission evaluation. Admin roles retain full access; non-admin API access requires explicit direct or role permissions.
+- Restricted printer list results to assigned printers and return 404 for inaccessible printer detail resources. Installed-cartridge detail access is checked against the associated printer; cartridge lists show assigned-printer cartridges and unassigned warehouse stock.
+- Added audit events for employee creation/update/status/deletion, invitations, permission-affecting updates, assignment changes, 2FA reset, login failures and logout.
+- Added migration `6c1e9b0f2a41_user_rbac_and_invitations.py`, chained from the verified GitHub migration head `b2434a4de4ef`. It adds only new columns/tables/indexes and does not drop or rewrite existing business data.
+- Added a mocked-database test for employee permission checks and printer assignment isolation.
+
+### API additions
+- `GET/POST /api/v1/users`
+- `GET /api/v1/users/permissions`
+- `PUT /api/v1/users/<id>`
+- `POST /api/v1/users/<id>/invite`
+- `DELETE /api/v1/users/<id>/invitations`
+- `POST /api/v1/users/<id>/status`
+- `DELETE /api/v1/users/<id>` (soft delete)
+- `POST /api/v1/users/<id>/reset-2fa`
+- `PUT/DELETE /api/v1/users/<id>/printers/<printer_id>`
+- `POST /api/v1/auth/invitations/accept`
+
+### Important limitations / verification
+- This is a Priority 1 source implementation checkpoint, not completion of Phase 4.
+- GitHub source was edited on a feature branch. The local Windows working copy and local MySQL database were not modified.
+- Migration has been authored but NOT executed against MySQL. Back up the database and inspect the actual Alembic revision/schema before applying it.
+- Tests were added but have NOT been run in this environment. No runtime, MySQL, browser, SMTP, Slack, SNMP or physical-printer verification is claimed.
+- Non-admin permissions are intentionally deny-by-default. A non-admin needs the matching permission and an explicit printer assignment for printer resources. The employee administration endpoints remain administrator-only.
+- Follow-up hardening still needed: enforce assignment scope in every printer-related nested endpoint and dashboard maintenance query; complete user-facing employee UI; ensure admin 2FA reset forces enrollment before normal access; add per-user notification preferences.
+- Priorities 2–5 (SNMP/IPP monitoring and workers, notification integrations, inventory automation, persistent settings, complete audit UI and remaining frontend) remain unimplemented at this checkpoint.
+
+
+## Phase 4 — Priority 2 monitoring foundation (partial)
+
+### Implemented in source
+- Added persistent `PrinterMonitoringConfig`, `PrinterStatusHistory`, and `PrinterCapability` models and migration `a1d4c9e7f203`, chained after Priority 1 migration `6c1e9b0f2a41`.
+- Added PySNMP dependency and SNMP GET collection for system description, uptime, host-resource printer status, and a best-effort first Printer-MIB supply entry. Missing/unsupported supply values remain unavailable (null); they are not represented as zero.
+- SNMPv3 is the default protocol. SNMPv2c requires explicit server-side `ALLOW_SNMP_V2C=true`. Credentials are Fernet-encrypted using the existing TOTP encryption key and never included in API responses.
+- Monitoring targets must be explicitly registered printers with a private unicast IP inside `MONITORING_ALLOWED_NETWORKS`. An empty allow-list denies all targets. Loopback, link-local, multicast, public and unapproved addresses are rejected.
+- Added administrator-only monitoring configuration and history endpoints. Configuration returns safe metadata only.
+- Added a separate worker process with graceful SIGINT/SIGTERM shutdown, sequential polling, and a MySQL advisory lock to prevent duplicate worker instances. Monitoring errors are sanitized before being written to history/logs.
+- Added tests for network allow-list enforcement and fail-closed behavior; tests have not been executed here.
+
+### Monitoring API and worker
+- `GET/PUT /api/v1/printers/<id>/monitoring`
+- `GET /api/v1/printers/<id>/monitoring/history`
+- From the `backend` directory: `python -m app.worker`
+- Configure `MONITORING_ALLOWED_NETWORKS` as comma-separated private CIDRs, for example `10.20.0.0/16,192.168.50.0/24`. Configure `ALLOW_SNMP_V2C=false` unless legacy v2c is explicitly approved.
+
+### Known gaps — do not infer support
+- IPP is not implemented; the monitoring API currently accepts SNMPv3 and opt-in SNMPv2c only.
+- No SNMP walk/table traversal, vendor-specific HP MIB support, reliable multi-supply color mapping, 30-second connectivity scheduler, remote configuration, or model-specific M480 validation is implemented yet. The first-supply read is best-effort and must not be treated as full consumable telemetry.
+- The worker currently runs a detailed poll loop at `MONITORING_INTERVAL_SECONDS` (default 180 seconds); it does not yet implement a separate 30-second connectivity schedule or a bounded parallel task pool.
+- SNMP behavior, supported OIDs, credential encryption/decryption, migration, worker locking, and real device connectivity have not been runtime-tested in this environment. Test against a lab printer before relying on telemetry.
+- No actual SNMP credentials, community strings, IP addresses or device configuration are committed.
+
+
+
+## Phase 4 — Priorities 3–5 implementation checkpoint (partial)
+
+### Notifications and integrations
+- Added persistent `Notification`, `NotificationDelivery`, and `NotificationPreference` models and migration `c4e6a19b7d20`.
+- Added in-app inbox API with unread count, severity filter, pagination, per-user read state and per-user email/Slack preferences.
+- Added database-backed email/Slack delivery queue, provider-acceptance tracking, six-attempt exponential retry, safe error-class recording and duplicate suppression.
+- Added SMTP delivery using Python `smtplib` with configurable TLS/SSL and Slack `chat.postMessage` using the standard library HTTP client.
+- Added administrator integration health and test endpoints. SMTP test reports server acceptance; Slack test requires API `ok=true`. Credentials remain environment-only and are not returned.
+- Printer status transitions and warehouse threshold alerts now generate in-app notifications and optional email/Slack delivery records.
+- Added a separate notification worker with MySQL advisory lock and graceful shutdown.
+
+### Warehouse and settings
+- Added `WarehouseThreshold`, `WarehouseAlert`, and `SystemSetting` models and migration `d7a2f9c1b604`.
+- Added administrator APIs to manage per-model/color minimum stock, review open/resolved alerts, and read/update a whitelist of non-secret persistent settings.
+- Added a standalone inventory worker that computes available stock from persisted cartridge rows, opens alerts below threshold, avoids duplicate open alerts, resolves alerts when stock recovers, and notifies admins/warehouse managers.
+- Added dashboard warehouse output for configured thresholds and open alert count.
+
+### Audit
+- Added administrator-only, read-only paginated audit API at `GET /api/v1/activity`, with actor, action, entity, text and date query filters.
+- Existing printer/cartridge/user/monitoring/settings/warehouse/notification events have differing coverage; the audit feed is not yet exhaustive.
+
+### Documentation
+- Added `docs/PRINTER_MONITORING.md`, `docs/NOTIFICATIONS.md`, and `docs/PHASE4_API_AND_OPERATIONS.md`.
+- Updated root and backend environment templates with private-network monitoring, SMTP and Slack settings.
+- README now links to monitoring and notification guides.
+
+### Explicitly incomplete
+- First-pass Vanilla JS pages now cover employee directory/actions, notification inbox/preferences, warehouse thresholds/alerts, non-secret settings, integration tests and audit browsing. These are not fully polished or complete: advanced filters/pagination, printer monitoring configuration UI, delivery history, comprehensive responsive review and richer forms remain outstanding.
+- IPP is not implemented. SNMP monitoring is an initial best-effort SNMPv3/SNMPv2c GET implementation; no full table walks, robust supply color identification, HP-specific MIB decoding, or M480 device certification.
+- No 30-second connectivity schedule, separate 180-second detail schedule, bounded parallel polling pool, SNMP retry policy tuning, or remote printer configuration is implemented.
+- SMTP/Slack delivery and test endpoints are implemented but have not been tested against real providers. Provider credentials/configuration remain environment-only; no encrypted persistent integration settings.
+- Inventory worker checks configured minimum stock and resolves/reopens alerts. Refill deadlines, overdue refill alerts, compatibility gap alerts, maximum-refill automated notifications, and stock movement automation are not yet implemented.
+- Persistent settings are stored in MySQL but most values do not yet dynamically reconfigure running workers/session policy; operational secrets are not stored in the settings table.
+- Audit browsing API exists, but there is no frontend audit interface and not every event class in the master task is covered.
+- No automated test suite, migration, JavaScript syntax check, MySQL integration, browser interaction, worker process or external integration was executed in this environment.
+
+### Current migration chain
+`804d92c144de` → `b2434a4de4ef` → `6c1e9b0f2a41` → `a1d4c9e7f203` → `c4e6a19b7d20` → `d7a2f9c1b604`.
+
+Do not apply this chain to the user's local database until its current Alembic revision and actual schema are inspected and backed up. The previously reported local database was at `804d92c144de` with a missing `cartridges.printer_id` column; the updated b2434a4de4ef migration checks for existing objects and adds only missing effects for that known partial state; this behavior remains unverified against the local MySQL instance.
+
+
+## Phase 4 — frontend and migration-reconciliation checkpoint
+
+- Added `frontend/js/phase4-admin.js` using only Vanilla JavaScript and the existing Fetch API client.
+- Added employee directory and create/invite/permission/assign/unassign/activate-disable/2FA-reset actions; invitation tokens are displayed once for secure manual delivery.
+- Added in-app notification inbox, mark-read action and email/Slack preference controls.
+- Added warehouse stock, threshold and alert views with threshold creation.
+- Added persistent settings form and SMTP/Slack test actions.
+- Added administrator audit event table.
+- Loaded the module from the existing frontend page and replaced the stale security banner with a development-build warning. Existing React/framework-free frontend architecture is preserved.
+- The admin views are functional first-pass interfaces, not polished enterprise UX: search/filter/pagination coverage is limited, several actions use browser prompts, printer monitoring configuration/history has no dedicated frontend tab yet, and there is no comprehensive mobile/responsive UI review.
+
+### Existing partial migration reconciliation
+- Updated the existing `b2434a4de4ef` authentication migration to inspect the current schema and add only missing recovery-code, cartridge relationship and user-auth objects. This specifically addresses the previously reported developer DB state where authentication columns/recovery table existed but the Alembic version remained at `804d92c144de`, and cartridge printer columns were missing.
+- The migration creates a named printer FK and missing index when needed. It does not delete data. This change is in the feature branch; it has not been executed against the local MySQL database.
+- README migration/startup instructions now use the committed migration directory and `backend/run.py`; they no longer instruct users to run `db init`.
+
+### Verification remains pending
+- No Python test suite was run; no MySQL migration was applied; no JavaScript parser/browser run was possible through the connected GitHub repository editor.
+- No SNMP printer, SMTP server or Slack workspace was available for live integration checks.
+- The branch contains implementation work but is not yet ready for corporate IT acceptance until the user runs the documented backup/schema checks, migrations, tests, browser workflows and lab-device tests.

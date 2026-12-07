@@ -1,13 +1,13 @@
 """Argon2 authentication, server sessions, TOTP and recovery codes."""
 from datetime import datetime, timedelta, timezone
-import base64, io, secrets
+import base64, io, secrets, hashlib
 import pyotp, qrcode
 from argon2 import PasswordHasher, exceptions as ae
 from cryptography.fernet import Fernet, InvalidToken
 from flask import Blueprint, current_app, jsonify, request, session
 from sqlalchemy import or_
 from .extensions import bcrypt, db, limiter
-from .models import RecoveryCode, User
+from .models import RecoveryCode, User, InvitationToken, ActivityLog
 
 bp = Blueprint("auth", __name__)
 hasher = PasswordHasher()
@@ -87,13 +87,8 @@ def login():
     if user.totp_enabled:
         session["pending_totp_user_id"] = user.id
         return jsonify({"success": True, "data": {"requires_totp": True}})
-    if is_admin(user):
-        session["pending_2fa_user_id"] = user.id
-        return jsonify({"success": True, "data": {"requires_2fa_enrollment": True}})
-    session["user_id"] = user.id
-    user.last_login_at = now
-    db.session.commit()
-    return jsonify({"success": True, "data": {"user": {"id": user.id, "email": user.email, "name": user.full_name, "roles": [r.name for r in user.roles]}}})
+    session["pending_2fa_user_id"] = user.id
+    return jsonify({"success": True, "data": {"requires_2fa_enrollment": True}})
 
 @bp.post("/verify")
 @limiter.limit("10 per minute")
@@ -146,6 +141,7 @@ def confirm_2fa():
     user.totp_secret_encrypted = fernet().encrypt(secret.encode()).decode()
     user.totp_enabled = True
     codes = issue_recovery_codes(user)
+    db.session.add(ActivityLog(user_id=user.id, action="auth.2fa_enrolled", entity_type="user", entity_id=str(user.id), details={}))
     session.clear()
     current_app.session_interface.regenerate(session)
     session["user_id"] = user.id
@@ -195,3 +191,30 @@ def change_password():
     db.session.commit()
     session.clear()
     return jsonify({"success": True, "data": None, "message": "Password changed; sign in again."})
+
+
+@bp.post("/invitations/accept")
+@limiter.limit("10 per minute")
+def accept_invitation():
+    data = request.get_json(silent=True) or {}
+    token = str(data.get("token") or "")
+    password = str(data.get("password") or "")
+    if not token or len(password) < 12:
+        return err("VALIDATION_ERROR", "Invitation token and password of at least 12 characters are required.", 422)
+    digest = hashlib.sha256(token.encode()).hexdigest()
+    row = InvitationToken.query.filter_by(token_hash=digest, used_at=None, revoked_at=None).with_for_update().first()
+    now = datetime.now(timezone.utc)
+    if not row or row.expires_at.replace(tzinfo=timezone.utc) <= now:
+        return err("INVALID_INVITATION", "Invitation is invalid or expired.", 400)
+    user = db.session.get(User, row.user_id)
+    if not user or user.is_active or user.deleted_at:
+        return err("INVALID_INVITATION", "Invitation is no longer valid.", 400)
+    user.password_hash = hasher.hash(password)
+    user.is_active = True
+    row.used_at = now
+    db.session.add(ActivityLog(user_id=user.id, action="user.invitation_accepted", entity_type="user", entity_id=str(user.id), details={}))
+    db.session.commit()
+    session.clear()
+    current_app.session_interface.regenerate(session)
+    session["pending_2fa_user_id"] = user.id
+    return jsonify({"success": True, "data": {"requires_2fa_enrollment": True}})

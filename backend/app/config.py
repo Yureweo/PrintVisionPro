@@ -29,6 +29,7 @@ class Config:
     PERMANENT_SESSION_LIFETIME = 1800
     SESSION_USE_SIGNER = True
     TOTP_ENCRYPTION_KEY = os.getenv('TOTP_ENCRYPTION_KEY')
+    MONITORING_INTERVAL_SECONDS = int(os.getenv('MONITORING_INTERVAL_SECONDS', '180'))
     DEMO_MODE = os.getenv("DEMO_MODE", "false").lower() == "true"
     DEBUG = os.getenv("FLASK_DEBUG", "0").lower() in {"1", "true", "yes"}
     CORS_ORIGINS = [

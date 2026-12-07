@@ -92,17 +92,30 @@ CORS_ORIGINS=http://localhost:8080,http://127.0.0.1:8080
 
 You may alternatively copy backend/.env.example to backend/.env. Shell environment variables take precedence. URL-encode special characters in the database password. Never commit .env or real credentials. Set FLASK_DEBUG=0 and SESSION_COOKIE_SECURE=true behind HTTPS in production.
 
-## 4. Initialize and apply migrations
+## 4. Inspect and apply committed migrations
 
-Run from the repository root after activating the environment and configuring .env:
+The repository contains a committed Flask-Migrate/Alembic history under `backend/migrations`. **Do not run `db init`** and do not generate a replacement initial migration.
+
+Back up the existing MySQL database first. From the repository root with `.venv` active:
 
 ~~~bash
-flask --app run.py db init
-flask --app run.py db migrate -m "Initial migration"
-flask --app run.py db upgrade
+flask --app backend/run.py db current
+flask --app backend/run.py db heads
 ~~~
 
-No committed migration history existed when the repository was inspected. Run db init once. Review generated migration scripts before applying them. Phase 2 added nullable Cartridge.printer_id and Cartridge.compatible_printer_models fields, so the migration generated from the current models must include these additions if you already have the Phase 1 schema. On subsequent schema changes, run only db migrate and db upgrade; do not initialize again. These commands do not intentionally drop or recreate the database. Back up existing data before applying migrations.
+The current source migration chain is:
+
+`804d92c144de` → `b2434a4de4ef` → `6c1e9b0f2a41` → `a1d4c9e7f203` → `c4e6a19b7d20` → `d7a2f9c1b604`.
+
+For a new empty schema created from the committed initial migration, apply the chain with:
+
+~~~bash
+flask --app backend/run.py db upgrade
+~~~
+
+For an existing database, inspect the actual tables, columns, indexes, foreign keys and Alembic revision before upgrading. The authentication migration now checks for its own previously manual/partial effects before adding them, but this does not replace a backup and schema inspection. In particular, the earlier developer database was reported at revision `804d92c144de` with authentication columns and `recovery_codes` already present, while `cartridges.printer_id` and `compatible_printer_models` were missing. The revised `b2434a4de4ef` migration adds only missing objects in that known case; do not stamp revisions manually. Review every later migration before applying it to important data.
+
+On future schema changes, generate migrations only after inspecting the diff, then review the generated Python. Never use `db.create_all()` to upgrade an existing database, and never drop, recreate or truncate existing application tables.
 
 ## 5. Administrator and demo data
 
@@ -120,13 +133,13 @@ The schema includes authentication state, encrypted TOTP storage, and recovery-c
 From the repository root:
 
 ~~~bash
-python run.py
+python backend/run.py
 ~~~
 
 Or:
 
 ~~~bash
-flask --app run.py run --debug
+flask --app backend/run.py run --debug
 ~~~
 
 The API is at http://127.0.0.1:5000/api/v1; health check: http://127.0.0.1:5000/api/v1/health. Flask also serves the frontend at http://127.0.0.1:5000/.
@@ -177,7 +190,7 @@ The helper uses mysqldump, reads credentials from DATABASE_URL, and writes a tim
 
 ## Security and feature status
 
-This is a development foundation, not production-ready. Printer and cartridge APIs are not protected by implemented authentication/RBAC. Do not expose it to untrusted networks. User administration, notifications, settings persistence, administrator-only audit browsing, printer SNMP/IPP monitoring, scheduled connectivity/inventory checks, and production hardening remain future work. Live printer readings are not available; stored status values are clearly distinguished from telemetry.
+This is an incomplete development build, not production-ready. It now includes an initial RBAC/employee onboarding layer, assignment-scoped printer APIs, SNMPv3-preferred monitoring foundations, persistent notifications with SMTP/Slack delivery workers, warehouse thresholds, settings storage, and an administrator audit API. IPP, complete MIB decoding, polished frontend coverage, exhaustive event wiring, advanced monitoring schedules, full settings runtime application and production hardening remain incomplete. Do not expose it to untrusted networks.
 
 
 ## Authentication setup
@@ -188,8 +201,28 @@ Generate a Fernet key and set it as TOTP_ENCRYPTION_KEY in .env:
 python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
 ```
 
-Before creating the administrator on an existing database, run `python scripts/migrate_auth_schema.py`. This adds only missing authentication columns and the `recovery_codes` table; it does not drop or rewrite existing data. Then run `python scripts/create_admin.py` and open `/login.html`. First administrator login requires Google Authenticator/TOTP enrollment. Save the one-time recovery codes securely. Authentication endpoints are under `/api/v1/auth/`; sessions are stored server-side through Flask-Session. All application API routes require a session. Non-administrator API access is intentionally denied until printer assignments and section permissions are implemented.
+Back up the database, inspect `flask --app backend/run.py db current`, then use the reviewed Alembic chain described above. The `b2434a4de4ef` migration checks for authentication columns and the recovery-code table before adding them, which supports the known partially pre-applied developer schema. Then run `python scripts/create_admin.py` and open `/login.html`. Administrator and employee accounts must enroll TOTP before receiving a normal authenticated session. Save one-time recovery codes securely. Authentication endpoints are under `/api/v1/auth/`; sessions are stored server-side through Flask-Session. Non-admin users require explicit permission grants and printer assignments.
 
 ## Security and feature status
 
-This remains a development build, not production-ready. Employee invitations, password reset, account administration, printer-level access isolation, granular permissions, SNMP/IPP monitoring, scheduled jobs, warehouse thresholds, notifications, settings persistence, audit-log administration and production security review remain incomplete. Do not expose it to untrusted networks.
+This remains an incomplete development build, not production-ready. The Phase 4 feature branch now contains initial employee onboarding/RBAC, printer assignment isolation, SNMP monitoring foundations, persistent notifications and SMTP/Slack delivery workers, warehouse thresholds, non-secret settings persistence, an audit API and first-pass Vanilla JS admin screens. IPP, complete MIB decoding, advanced monitoring schedules, exhaustive event wiring, full settings runtime application, polished responsive UX and production security review remain incomplete. No migration, test suite or external integration has been executed in this environment. Do not expose it to untrusted networks.
+
+
+## Employee onboarding and permissions (Phase 4 checkpoint)
+
+Administrator-only employee APIs are available under `/api/v1/users`. Create an inactive employee, issue an invitation with `POST /api/v1/users/<id>/invite`, and deliver the returned one-time token through your corporate channel. The acceptance endpoint is `POST /api/v1/auth/invitations/accept`; it sets the Argon2 password and requires TOTP enrollment before the new employee receives a normal authenticated session. Tokens expire after 72 hours and are stored only as SHA-256 hashes.
+
+Grant explicit permission codes using `PUT /api/v1/users/<id>` with a `permissions` array, and assign printers using `PUT /api/v1/users/<id>/printers/<printer_id>`. Available codes are returned by `GET /api/v1/users/permissions`. Non-admin access is denied unless the corresponding permission is granted. Printer list/detail access is additionally scoped to assignments. Apply the new migration only after backup and schema/revision inspection; do not run `db init` on an existing migrations directory.
+
+
+## Printer monitoring (early SNMP implementation)
+
+See [docs/PRINTER_MONITORING.md](docs/PRINTER_MONITORING.md) for allow-list configuration, SNMPv3 setup, worker startup and known telemetry limitations. Monitoring is disabled until explicit private CIDRs are configured and an administrator enables a registered printer. IPP and full consumable-table decoding are not yet implemented.
+
+## Notifications and integrations
+
+See [docs/NOTIFICATIONS.md](docs/NOTIFICATIONS.md) for in-app inbox APIs, SMTP/Slack configuration, integration tests and the standalone notification worker. SMTP/Slack are environment-configured; the backend reports safe configuration metadata only.
+
+## Phase 4 API and workers
+
+See [docs/PHASE4_API_AND_OPERATIONS.md](docs/PHASE4_API_AND_OPERATIONS.md) for employee/RBAC, monitoring, notification, warehouse, settings, audit API references, worker startup commands and safe migration guidance. Feature coverage and verification limitations are tracked in [PROJECT_STATUS.md](PROJECT_STATUS.md).
