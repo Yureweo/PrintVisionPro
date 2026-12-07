@@ -42,7 +42,11 @@ def put_config(printer_id):
   return jsonify({"error":{"code":"protocol_disabled","message":"SNMPv2c is disabled by server policy"}}),403
  c=PrinterMonitoringConfig.query.filter_by(printer_id=p.id).first()
  if not c:c=PrinterMonitoringConfig(printer_id=p.id);db.session.add(c)
- c.protocol=protocol;c.port=int(d.get("port",161));c.timeout_seconds=min(max(int(d.get("timeout_seconds",3)),1),10)
+ try:
+  port=int(d.get("port",161));timeout_seconds=int(d.get("timeout_seconds",3))
+  if not 1<=port<=65535:raise ValueError()
+ except (TypeError,ValueError):return jsonify({"error":{"code":"validation_error","message":"port must be 1..65535 and timeout_seconds must be an integer"}}),422
+ c.protocol=protocol;c.port=port;c.timeout_seconds=min(max(timeout_seconds,1),10)
  c.enabled=bool(d.get("enabled",True))
  if protocol=="snmpv3":
   username=str(d.get("username") or "").strip();auth_key=str(d.get("auth_key") or "")
