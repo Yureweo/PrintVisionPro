@@ -193,3 +193,14 @@ Do not apply this chain to the user's local database until its current Alembic r
 - No Python test suite was run; no MySQL migration was applied; no JavaScript parser/browser run was possible through the connected GitHub repository editor.
 - No SNMP printer, SMTP server or Slack workspace was available for live integration checks.
 - The branch contains implementation work but is not yet ready for corporate IT acceptance until the user runs the documented backup/schema checks, migrations, tests, browser workflows and lab-device tests.
+
+
+## Phase 4 — employee profile schema reconciliation
+
+- Added forward-only Alembic migration `e8f3a1c9d642_reconcile_employee_profile_columns.py`, chained after `d7a2f9c1b604`.
+- The migration inspects the live `users` table and adds nullable `department` and/or `slack_username` columns only when absent. It is safe for both clean upgrades (where Priority 1 already created the columns) and databases whose Alembic revision was stamped ahead of a partially applied schema.
+- The migration does not update, delete, or rewrite user rows. Its downgrade intentionally retains these optional columns to avoid destroying employee profile data.
+- This addresses the reported login failure `Unknown column 'users.department'` at the schema/migration level. It has been committed to the feature branch but has NOT been executed against the developer's local MySQL database.
+- Before running migrations locally, back up the database and inspect `alembic_version` plus the actual `users` columns. Then upgrade to the new head. Do not stamp the revision manually and do not use `db create_all`.
+- Updated migration head: `e8f3a1c9d642`.
+- Runtime login, MySQL migration, and regression tests remain unverified in this environment.
